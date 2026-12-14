@@ -9424,6 +9424,89 @@ vMailBody=function(m){const h=_vMailBody89b(m);try{return opText89(cById(m.cid),
 const _render89=render;
 render=function(){const r=_render89.apply(this,arguments);try{if(S&&S.phase==='game'&&!isGrp()&&UI.tab!=='posta'){const c=selComp();if(c&&OPV89[c.sector])opTextDom89(document.getElementById('app'),c)}}catch(e){}return r};
 
+/* ===== v90: investimenti operativi propri di ogni settore (mezzi e tratte, server e team, camere, squadre, locali) =====
+   cost = quota dei ricavi trimestrali; cap = capacità in più per unità; var = costi variabili in meno; share = quota di mercato in più;
+   q/b/e/m = qualità, brand, efficienza, morale; hire = persone da assumere; wk = settimane prima che sia operativo; max = quante volte; cd = una volta a trimestre */
+const SXA90={
+  logistics:{t:'Flotta, hub e tratte',items:{
+    truck:{n:'Acquista 10 camion nuovi',d:'Più mezzi per servire più clienti. Servono autisti in più.',cost:.05,cap:.06,hire:10,wk:4,max:12},
+    route:{n:'Apri una nuova tratta',d:'Un nuovo collegamento regolare porta clienti nuovi.',cost:.04,share:.04,cap:.02,wk:3,max:8},
+    hub:{n:'Nuovo hub di smistamento',d:'Smistamento più veloce e più volumi gestiti.',cost:.15,cap:.10,e:2,wk:13,max:3},
+    green:{n:'Rinnova la flotta con mezzi elettrici e a metano',d:'Consumi più bassi, clienti più attenti all\'ambiente.',cost:.14,var:.04,b:3,wk:8,max:1},
+    tms:{n:'Software di pianificazione dei giri',d:'Meno chilometri a vuoto e consegne più puntuali.',cost:.04,var:.02,e:3,wk:4,max:1},
+    sameday:{n:'Servizio di consegna in giornata',d:'Un servizio premium che i clienti pagano volentieri.',cost:.03,b:3,share:.02,wk:3,max:1},
+    train:{n:'Corso di guida sicura per gli autisti',d:'Meno incidenti e consumi, autisti più motivati.',cost:.01,m:3,var:.005,wk:0,cd:true}}},
+  tech:{t:'Prodotto, team e server',items:{
+    servers:{n:'Più server cloud',d:'Regge più clienti senza rallentamenti.',cost:.03,cap:.06,wk:1,max:12},
+    devteam:{n:'Nuovo team di sviluppo (6 persone)',d:'Più funzioni rilasciate, più clienti serviti.',cost:.04,cap:.08,q:2,hire:6,wk:6,max:6},
+    platform:{n:'Rifai la piattaforma in cloud',d:'Prodotto moderno e più economico da gestire.',cost:.12,q:8,var:.03,wk:26,max:1},
+    sec:{n:'Certificazione di sicurezza ISO 27001',d:'I clienti grandi la chiedono nelle gare.',cost:.05,q:3,b:3,share:.02,wk:13,max:1},
+    support:{n:'Assistenza clienti 24 ore su 24',d:'Clienti più soddisfatti e meno disdette.',cost:.03,b:3,share:.02,wk:4,max:1},
+    product:{n:'Lancia un nuovo prodotto software',d:'Un nuovo modulo da vendere ai clienti di oggi e a nuovi.',cost:.08,share:.06,q:2,wk:13,max:3},
+    hack:{n:'Hackathon interno',d:'Idee nuove e un team più unito.',cost:.005,m:3,q:1,wk:0,cd:true}}},
+  tourism:{t:'Camere, strutture e servizi',items:{
+    wing:{n:'Costruisci una nuova ala da 20 camere',d:'Più posti letto nei periodi di punta.',cost:.08,cap:.08,hire:6,wk:26,max:6},
+    renov:{n:'Ristruttura le camere',d:'Camere più belle, recensioni migliori.',cost:.06,q:6,b:2,wk:8,cd:true},
+    spa:{n:'Spa e centro benessere',d:'Ospiti che restano di più e spendono di più.',cost:.10,q:3,b:4,share:.02,wk:20,max:1},
+    resto:{n:'Ristorante aperto anche agli esterni',d:'Ricavi in più e un nome in città.',cost:.05,share:.03,b:2,hire:5,wk:8,max:1},
+    rms:{n:'Prenotazioni online e prezzi dinamici',d:'Camere piene più spesso al prezzo giusto.',cost:.04,e:3,var:.02,share:.01,wk:4,max:1},
+    newhotel:{n:'Apri una nuova struttura in una città d\'arte',d:'Un nuovo hotel: più capacità e nuovi clienti.',cost:.25,cap:.15,share:.05,hire:20,wk:39,max:3},
+    welcome:{n:'Corso di accoglienza per il personale',d:'Ospiti più contenti, personale più sicuro.',cost:.008,m:2,b:1,wk:0,cd:true}}},
+  energy:{t:'Squadre, cantieri e impianti',items:{
+    crew:{n:'Forma una nuova squadra di installazione',d:'Più cantieri aperti nello stesso momento.',cost:.04,cap:.07,hire:4,wk:4,max:8},
+    vans:{n:'Furgoni e attrezzature nuove',d:'Squadre più veloci e meno trasferte a vuoto.',cost:.04,e:3,var:.02,wk:3,max:1},
+    park:{n:'Costruisci un parco fotovoltaico di proprietà',d:'Energia da vendere e costi più bassi.',cost:.30,var:.05,share:.05,wk:39,max:3},
+    storage:{n:'Aggiungi le batterie di accumulo all\'offerta',d:'Un prodotto in più da vendere ai clienti.',cost:.05,share:.04,q:2,wk:8,max:1},
+    cert:{n:'Certificazioni e formazione degli installatori',d:'Impianti fatti meglio, meno contestazioni.',cost:.02,q:5,m:2,wk:0,cd:true}}},
+  food:{t:'Locali, cucine e servizio',items:{
+    locale:{n:'Apri un nuovo locale',d:'Più coperti e nuovi clienti in un\'altra città.',cost:.10,cap:.10,share:.04,hire:12,wk:13,max:6},
+    kitchen:{n:'Cucina centrale moderna',d:'Prepara per tutti i locali: meno sprechi e costi.',cost:.08,var:.03,e:3,wk:13,max:1},
+    delivery:{n:'Consegne a domicilio',d:'Clienti nuovi che mangiano a casa.',cost:.03,share:.03,wk:4,max:1},
+    sala:{n:'Rinnova le sale',d:'Locali più accoglienti, clienti che tornano.',cost:.05,b:4,m:2,wk:6,cd:true},
+    chef:{n:'Rinnova il menu con uno chef',d:'Piatti migliori e qualche recensione in più.',cost:.02,q:4,b:1,wk:0,cd:true}}}
+};
+const sxOf90=c=>{const p=plantOf(c);p.sx=p.sx||{};p.sxp=p.sxp||[];p.sxd=p.sxd||{};return p};
+const sxCount90=(p,k)=>(p.sx[k]||0)+p.sxp.filter(x=>x.k===k).length;
+function sxApply90(c,k){const A=SXA90[c.sector]&&SXA90[c.sector].items[k];if(!A)return '';const p=sxOf90(c);p.sx[k]=(p.sx[k]||0)+1;
+  if(A.share)shareMul(c,1+A.share);if(A.q)c.quality+=A.q;if(A.b)c.brand+=A.b;if(A.e)c.eff+=A.e;if(A.m)c.morale+=A.m;
+  if(A.hire){try{inW(c.id,()=>applyHire(c,A.hire,null,true))}catch(e){}}norm(c);c.last=compute(c);
+  return `${A.n.charAt(0)+A.n.slice(1)}: operativo.`}
+const _plantCap90=plantCap;
+plantCap=function(c){let f=1;try{const A=SXA90[c.sector],p=c.plant;if(A&&p&&p.sx)for(const k in p.sx)f+=(A.items[k]&&A.items[k].cap||0)*p.sx[k]}catch(e){}return _plantCap90(c)*f};
+const _plantVar90=plantVar;
+plantVar=function(c){let f=1;try{const A=SXA90[c.sector],p=c.plant;if(A&&p&&p.sx)for(const k in p.sx)f*=Math.pow(1-(A.items[k]&&A.items[k].var||0),p.sx[k])}catch(e){}return _plantVar90(c)*f};
+const sxCost90=(c,A)=>A.cost*Math.max(.3,c.last.rev);
+function sxCan90(c,k){const A=SXA90[c.sector].items[k],p=sxOf90(c);if(A.cd&&p.sxd[k]===S.t)return 'Già fatto questo trimestre';if(A.max&&sxCount90(p,k)>=A.max)return A.max===1?'Già fatto':'Hai raggiunto il massimo';if(wGet(c.id)<sxCost90(c,A))return 'Cassa insufficiente';return ''}
+function sxBuy90(c,k,by){const A=SXA90[c.sector].items[k],p=sxOf90(c),cost=sxCost90(c,A);if(sxCan90(c,k))return null;
+  inW(c.id,()=>spend(cost));if(A.cd)p.sxd[k]=S.t;
+  if(A.wk>0){p.sxp.push({k,due:absW()+A.wk});logDec(c,`${by||'Operation'}: ${A.n.toLowerCase()} (${fmt(cost)}), operativo tra ${A.wk} settimane.`);return `Avviato: sarà operativo tra ${A.wk} settimane.`}
+  const out=sxApply90(c,k);logDec(c,`${by||'Operation'}: ${A.n.toLowerCase()} (${fmt(cost)}).`);return out}
+const _nextWeek90=nextWeek;
+nextWeek=function(){try{for(const c of S.companies){const A=SXA90[c.sector],p=c.plant;if(!A||!p||!p.sxp||!p.sxp.length)continue;
+    const due=p.sxp.filter(x=>absW()+1>=x.due);p.sxp=p.sxp.filter(x=>absW()+1<x.due);
+    for(const x of due){sxApply90(c,x.k);const it=A.items[x.k];if(it)sendMail({kind:'info',...senderFor(c,'ops'),cid:c.id,subj:`Operativo: ${it.n.charAt(0).toLowerCase()+it.n.slice(1)}`,body:`${it.n} è pronto e operativo. ${it.d}`})}}}catch(e){console.error(e)}return _nextWeek90()};
+function vSx90(c){const A=SXA90[c.sector],p=sxOf90(c),r=c.last||compute(c),u=r.cap>0?r.demand/r.cap:1;
+  const eff=x=>[x.cap?`capacità +${Math.round(x.cap*100)}%`:'',x.share?`clienti +${Math.round(x.share*100)}%`:'',x.var?`costi −${pct(x.var,1)}`:'',x.q?`qualità +${x.q}`:'',x.b?`brand +${x.b}`:'',x.e?`efficienza +${x.e}`:'',x.m?`morale +${x.m}`:'',x.hire?`${x.hire} persone da assumere`:''].filter(Boolean).join(' · ');
+  return `<section class="card stack" style="gap:10px"><div class="row between"><h3 style="margin:0">${esc(A.t)}</h3><span class="small ${u>1.04?'bad':u<.8?'warn':'good'}">Uso della capacità ${pct(u)}${u>1.04?': servono più risorse':u<.8?': capacità inutilizzata':''}</span></div>
+   ${p.sxp.length?`<p class="small">In arrivo: ${p.sxp.map(x=>`${esc(A.items[x.k]?A.items[x.k].n.toLowerCase():x.k)} (dal ${shortDate(x.due)})`).join(' · ')}</p>`:''}
+   ${p.msg90?`<p class="small outcome">${esc(p.msg90)}</p>`:''}
+   <div class="stack" style="gap:8px">${Object.entries(A.items).map(([k,x])=>{const why=sxCan90(c,k),n=p.sx[k]||0;
+     return `<div class="row between" style="gap:10px;align-items:flex-start"><span><b>${esc(x.n)}</b>${n?` <span class="pill good">${x.max===1?'fatto':n+' fatti'}</span>`:''}<br><span class="small muted">${esc(x.d)} ${esc(eff(x))}.${x.wk?` Pronto in ${x.wk===1?"una settimana":x.wk+" settimane"}.`:''}</span></span>
+       <button class="btn sm${why?'':' primary'}" data-act="sx90" data-v="${k}" ${why?'disabled title="'+esc(why)+'"':''}>${why&&why!=='Cassa insufficiente'?esc(why):fmt(sxCost90(c,x))}</button></div>`}).join('')}</div></section>`}
+ACT.sx90=function(d){const c=selComp();if(!c||!SXA90[c.sector])return;const out=sxBuy90(c,d.v,'Decisione del CEO');if(out){sxOf90(c).msg90=out;save()}render()};
+const _vPlant90=vPlant;
+vPlant=function(){const c=selComp();if(!c||!SXA90[c.sector])return _vPlant90();if(!UI.plv87)UI.plv87='sx';
+  const tabs=`<div class="pills" style="margin-bottom:12px">${[['sx',SXA90[c.sector].t],['pl','Strutture: vista tecnica'],['sup','Fornitori']].map(([k,l])=>`<button class="pickbtn" data-act="plv87" data-v="${k}" aria-pressed="${UI.plv87===k}">${esc(l)}</button>`).join('')}</div>`;
+  if(UI.plv87==='sx'){UI.sel=c.id;return tabs+vSx90(c)}
+  return _vPlant90().replace(/^<div class="pills" style="margin-bottom:12px">[\s\S]*?<\/div>/,tabs)};
+/* il DG propone (o fa, sotto il suo limite) l'investimento giusto quando la capacità non basta */
+const _gmProps90=gmProps89;
+gmProps89=function(c){const out=_gmProps90(c);try{const A=SXA90[c.sector];if(!A)return out;const r=c.last||compute(c),u=r.cap>0?r.demand/r.cap:1;
+    if(u>1.04){const k=Object.keys(A.items).filter(k=>A.items[k].cap&&!sxCan90(c,k)).sort((a,b)=>A.items[a].cost/A.items[a].cap-A.items[b].cost/A.items[b].cap)[0];
+      if(k){const x=A.items[k],cost=sxCost90(c,x);out.unshift({k:'Capacità',type:'sx',sx:k,cost,auto:cost<=gmLim(c),t:`${x.n}: la domanda supera la capacità del ${pct(u-1)}. Costo ${fmt(cost)}, capacità +${Math.round(x.cap*100)}%`})}}}catch(e){}return out};
+const _gmPropDo90=gmPropDo89;
+gmPropDo89=function(c,p){if(p.type==='sx'){const out=sxBuy90(c,p.sx,'Il direttore generale');return out?(SXA90[c.sector].items[p.sx].n.toLowerCase()):'investimento non possibile (cassa insufficiente)'}return _gmPropDo90(c,p)};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
