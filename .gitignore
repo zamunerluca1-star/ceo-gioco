@@ -16,3 +16,7 @@ supabase/.temp/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# File personali con password: mai nel repository
+*assword*
+*.txt

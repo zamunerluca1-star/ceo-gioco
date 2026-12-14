@@ -1,0 +1,39 @@
+# A ogni invio su main che cambia il gioco, rigenera index.html (la pagina del sito)
+# da index-head.html + scalata-ceo.html e lo salva nel repository.
+# GitHub Pages poi pubblica da solo la nuova versione.
+name: Aggiorna la pagina del sito
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scalata-ceo.html
+      - index-head.html
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aggiorna-index
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rigenera index.html
+        run: |
+          { cat index-head.html; cat scalata-ceo.html; printf '\n</body>\n</html>\n'; } > index.html
+      - name: Salva index.html se è cambiato
+        run: |
+          if git diff --quiet -- index.html; then
+            echo "index.html era già aggiornato"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+            git add index.html
+            git commit -m "Aggiorna index.html da scalata-ceo.html"
+            git push
+          fi
