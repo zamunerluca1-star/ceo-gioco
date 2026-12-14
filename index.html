@@ -6205,8 +6205,11 @@ ACT.pwgo=function(d){const P=UI.pw,c=P&&cById(P.cid),s=c&&(c.sites||[]).find(x=>
 const _plantact36=ACT.plantact;
 ACT.plantact=function(d,el){const r=_plantact36(d,el),c=selComp(),p=c&&plantOf(c);if(p&&p.workStop===absW()&&Math.random()<opsE(c)){p.workStop=null;plLog(p,'Installazione fatta senza fermare la produzione.','good');save();render()}return r};
 /* limite di spesa e autonomia del DG */
-const GD_LIM=[.025,.05,.1,.25,.5,1];
-const gmLim=c=>c.gmLim??.1;
+/* limite di spesa del direttore generale: quota del fatturato annuo (es. fatturato 1 miliardo, 10% = 100 milioni) */
+const GD_LIM=[.02,.05,.1,.15,.2];
+const gmRevY=c=>Math.max(0,((c.last&&c.last.rev)||0)*4);
+const gmLimF=c=>c.gmLimF??.1;
+const gmLim=c=>Math.max(.05,gmRevY(c)*gmLimF(c));
 function gmDid(c,t){c.gmDone=c.gmDone||[];c.gmDone.push({w:absW(),t});logDec(c,`Il DG ha deciso: ${t}`)}
 const gmFree=c=>c.gm&&c.auto;
 const _gmPropose36=gmPropose;
@@ -6268,10 +6271,10 @@ vGMRepBody=function(m){const h=_vGMRepBody36(m),R=m.rep;if(!R||!R.did)return h;
   const k='<section class="stack" style="gap:6px"><h4>La mia valutazione</h4>',i=h.indexOf(k);return i<0?h+blk:h.slice(0,i)+blk+h.slice(i)};
 const _vGDModal36=vGDModal;
 vGDModal=function(){const h=_vGDModal36(),c=cById(UI.gdc);if(!c||!c.gm)return h;const L=gmLim(c);
-  const blk=`<section class="evalbox stack" style="gap:8px"><h4>Carta bianca e limite di spesa</h4><p class="small muted">${esc(c.gm.name.split(' ')[0])} decide da solo su morale, manutenzione, piccoli ritocchi di prezzo (fino al 3%) e soluzioni ai picchi di produzione. Sopra questo importo, per assunzioni, stipendi e investimenti ti chiede l'approvazione. Licenziamenti e cambi di prezzo più grandi li approvi sempre tu.</p>
-   <div class="pills">${GD_LIM.map(v=>`<button class="pickbtn" data-act="gdlim" data-v="${v}" aria-pressed="${Math.abs(L-v)<1e-9}">${fmt(v)}</button>`).join('')}</div></section>`;
+  const blk=`<section class="evalbox stack" style="gap:8px"><h4>Carta bianca e limite di spesa</h4><p class="small muted">${esc(c.gm.name.split(' ')[0])} decide da solo su morale, manutenzione, piccoli ritocchi di prezzo (fino al 3%) e soluzioni ai picchi di produzione. Sopra questo importo, per assunzioni, stipendi e investimenti ti chiede l'approvazione. Licenziamenti e cambi di prezzo più grandi li approvi sempre tu.</p><p class="small muted">Il limite è una quota del fatturato annuo (${fmt(gmRevY(c))}), quindi cresce insieme all'azienda. Oggi vale <b>${fmt(L)}</b>.</p>
+   <div class="pills">${GD_LIM.map(v=>`<button class="pickbtn" data-act="gdlim" data-v="${v}" aria-pressed="${Math.abs(gmLimF(c)-v)<1e-9}">${pct(v)} · ${fmt(Math.max(.05,gmRevY(c)*v))}</button>`).join('')}</div></section>`;
   const k='<section class="evalbox stack" style="gap:8px"><h4>Priorità generale</h4>',i=h.indexOf(k);return i<0?h:h.slice(0,i)+blk+h.slice(i)};
-ACT.gdlim=function(d){const c=cById(UI.gdc);if(!c||!c.gm)return;c.gmLim=+d.v;gdNote(c,`Limite di spesa: ${fmt(c.gmLim)}`);UI.gdOut=`${c.gm.name.split(' ')[0]}: «Ricevuto: sotto ${fmt(c.gmLim)} decido io e glielo racconto nel resoconto.»`;save();render()};
+ACT.gdlim=function(d){const c=cById(UI.gdc);if(!c||!c.gm)return;c.gmLimF=+d.v;delete c.gmLim;gdNote(c,`Limite di spesa: ${pct(c.gmLimF)} del fatturato (${fmt(gmLim(c))})`);UI.gdOut=`${c.gm.name.split(' ')[0]}: «Ricevuto: sotto ${fmt(gmLim(c))} decido io e glielo racconto nel resoconto.»`;save();render()};
 const _nextWeek36=nextWeek;
 nextWeek=function(){const w0=absW(),r=_nextWeek36();try{for(const c of S.companies){capWeek(c);if(monthOf(absW())!==monthOf(w0))gmAutoMonth(c)}
   for(const m of S.mail)if(m.kind==='capfix'&&m.status==='open'&&absW()>m.deadline){m.status='done';m.out='Nessuna risposta: non si fa nulla.'}}catch(e){console.error(e)}save();return r};
