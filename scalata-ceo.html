@@ -697,7 +697,7 @@ body{font-size:calc(15px*var(--fz,1))}
 const LS=(()=>{
   const IDXK='ceo-slots-v1',TSK='ceo-sync-ts',CH=180000;
   const mem=new Map(),timers={},chains={},meta={};
-  let col=null,ready=false,warned=0,mode='local';
+  let col=null,ready=false,warned=0,mode='local',ext=null;
   const hasCS=typeof CompressionStream==='function'&&typeof DecompressionStream==='function';
   const raw=()=>{try{return window.localStorage}catch(e){return null}};
   function b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
@@ -729,7 +729,8 @@ const LS=(()=>{
   async function persist(k){if(!mem.has(k))return;const v=mem.get(k),ts=Date.now();
     const okL=await writeLocal(k,v);if(k===IDXK)setLocalTs(ts);
     const okC=await writeCloud(k,v,ts);
-    if(!okL&&okC!==true)warn('Salvataggio non riuscito: spazio esaurito sul dispositivo.')}
+    if(ext){try{ext.write(k,v)}catch(e){}}
+    if(!okL&&okC!==true&&!ext)warn('Salvataggio non riuscito: spazio esaurito sul dispositivo.')}
   function schedule(k,ms){clearTimeout(timers[k]);timers[k]=setTimeout(()=>{delete timers[k];queue(k,()=>persist(k))},ms)}
   function flushSync(){const r=raw();for(const k in timers){clearTimeout(timers[k]);delete timers[k];try{r&&r.setItem(k,mem.get(k))}catch(e){}queue(k,()=>persist(k))}}
   addEventListener('pagehide',flushSync);
@@ -743,7 +744,7 @@ const LS=(()=>{
   const loaded=new Promise(r=>document.readyState==='complete'?r():addEventListener('load',r,{once:true}));
   /* nella schermata iniziale: dove finiscono i salvataggi */
   loaded.then(()=>{try{const _vi=vIntro;vIntro=function(){const h=_vi();
-    const note=mode==='cloud'?'☁️ Salvataggi sincronizzati con il tuo account Claude':'Salvataggi solo su questo dispositivo: aprendo il gioco da claude.ai li ritrovi ovunque';
+    if(window.CLOUD&&window.CLOUD.hosted)return h;const note=mode==='cloud'?'☁️ Salvataggi sincronizzati con il tuo account Claude':'Salvataggi solo su questo dispositivo: aprendo il gioco da claude.ai li ritrovi ovunque';
     return h.replace('<p class="sp-tag">',`<p class="small muted" style="margin:0 0 8px">${note}</p><p class="sp-tag">`)};if(S&&S.phase==='intro')render()}catch(e){}});
   (async()=>{try{
     if(!window.claude||typeof window.claude.use!=='function')return;
@@ -769,9 +770,13 @@ const LS=(()=>{
   return {
     getItem:k=>mem.has(k)?mem.get(k):null,
     setItem(k,v){mem.set(k,String(v));schedule(k,k===IDXK?50:500)},
-    removeItem(k){mem.delete(k);clearTimeout(timers[k]);delete timers[k];queue(k,async()=>{try{raw()&&raw().removeItem(k)}catch(e){}await delCloud(k)})},
+    removeItem(k){mem.delete(k);clearTimeout(timers[k]);delete timers[k];if(ext){try{ext.remove(k)}catch(e){}}queue(k,async()=>{try{raw()&&raw().removeItem(k)}catch(e){}await delCloud(k)})},
     key(i){return [...mem.keys()][i]??null},get length(){return mem.size},
-    has:k=>mem.has(k),isReady:()=>ready,ready:ready_
+    has:k=>mem.has(k),isReady:()=>ready,ready:ready_,
+    /* per il cloud esterno (Supabase): aggancio, scrittura solo sul dispositivo, oblio della copia locale */
+    setExt(a){ext=a},
+    putMem(k,v){mem.set(k,String(v));return queue(k,()=>writeLocal(k,String(v)))},
+    forget(k){mem.delete(k);clearTimeout(timers[k]);delete timers[k];return queue(k,async()=>{try{raw()&&raw().removeItem(k)}catch(e){}})}
   };
 })();
 </script>
@@ -3371,7 +3376,7 @@ const _boardG=board;
 board=function(m){const rows=_boardG(m);const me=rows.find(r=>r.me);if(me&&S.holding)me.name=S.holding.name;return rows};
 
 /* ---------- Salvataggi: al massimo due carriere, automatici e manuali ---------- */
-const IDX='ceo-slots-v1',MAXC=2,MAXM=3;
+const IDX='ceo-slots-v1',MAXM=3;let MAXC=2;
 const skey=(sid,k)=>`ceo-save-${sid}-${k}`;
 function slotIdx(){try{const v=JSON.parse(LS.getItem(IDX));return v&&v.slots?v:{slots:[]}}catch(e){return {slots:[]}}}
 function putIdx(ix){try{LS.setItem(IDX,JSON.stringify(ix));return true}catch(e){return false}}
@@ -8255,6 +8260,243 @@ vFinCard=function(){const R=(S.rating&&RATINGS.find(x=>x[0]===S.rating))||RATING
    <div class="evalbox stack" style="gap:6px"><b class="small">Distribuisci un dividendo ai soci</b><p class="small muted">Dalla cassa di ${esc(wName(hub))} (${fmt(hc)}). Il ${pct(C.me)} va a te, al netto del 26% di imposte, il resto agli altri soci. La famiglia fondatrice apprezza i dividendi, il fondo preferisce reinvestire. Distribuire troppo può peggiorare il rating, e sopra il 25% della cassa decide il CdA.</p>
     <div class="pills">${[.05,.1,.25].map(f=>`<button class="pickbtn" data-act="divgo" data-v="${f}" ${hc<.01?'disabled':''}>${pct(f)} · ${fmt(hc*f)} (a te ${fmt(hc*f*C.me*.74)} netti)</button>`).join('')}</div></div></section>`};
 
+/* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
+   Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
+   Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
+const CL={hosted:false,db:null,user:null,phase:'off',rows:{},pend:new Set(),st:'ok',timer:null,since:0,busy:false,fails:0,
+  conflict:null,imp:[],impHide:false,ren:null,offline:false,lg:{step:'email',email:'',msg:'',err:false,busy:false,until:0}};
+window.CLOUD=CL;
+const CL_CAND=/^https?:$/.test(location.protocol)&&!(window.claude&&typeof window.claude.use==='function');
+if(CL_CAND)CL.phase='checking';
+const clRaw=()=>{try{return window.localStorage}catch(e){return null}};
+const clGet=k=>{try{return clRaw().getItem(k)}catch(e){return null}};
+const clPut=(k,v)=>{try{v==null?clRaw().removeItem(k):clRaw().setItem(k,v)}catch(e){}};
+const clKey=k=>{const m=/^ceo-save-(s[a-z0-9]+)-(.+)$/.exec(k);return m?{sid:m[1],k:m[2]}:null};
+const clSavePend=()=>clPut('ceo-cloud-pend',JSON.stringify([...CL.pend]));
+const clErr=e=>CL.db?CL.db.messaggioErrore(e):'Qualcosa non ha funzionato.';
+/* stato compresso: in cloud gzip del JSON (più leggero), sul dispositivo il formato del gioco */
+const clToJson=v=>v&&v.startsWith('Z1')?LZString.decompressFromUTF16(v.slice(2)):v;
+const clFromJson=j=>{try{return 'Z1'+LZString.compressToUTF16(j)}catch(e){return j}};
+function clSlotLite(s){const o={...s};delete o.manual;return o}
+function clRiep(sid,k){const s=slotIdx().slots.find(x=>x.id===sid);if(!s)return null;
+  if(k==='auto')return {nome:s.nome||`${s.ceo} · ${s.co}`,r:{tipo:'carriera',sid,ceo:s.ceo||'',co:s.co||'',q:s.auto&&s.auto.q,wk:s.auto&&s.auto.wk,slot:clSlotLite(s)}};
+  const m=(s.manual||[]).find(x=>x.k===k);if(!m)return null;
+  return {nome:m.name||'Salvataggio',r:{tipo:'manuale',sid,k,ceo:s.ceo||'',m}}}
+
+/* ---------- indicatore di salvataggio ---------- */
+function clSt(st){CL.st=st;clPaint()}
+function clPaint(){let el=document.getElementById('clst');
+  const show=CL.phase==='ready'&&S&&(S.phase==='game'||S.phase==='final');
+  if(!el){if(!show&&!CL.conflict)return;el=document.createElement('div');el.id='clst';document.body.appendChild(el)}
+  const t={ok:'☁️ Salvato',saving:'⏳ Salvataggio…',error:'⚠️ Errore di salvataggio: riprovo da solo',offline:'📴 Offline: salvato sul dispositivo, invio appena torni online',conflict:'⚠️ Partita salvata anche da un altro dispositivo: scegli quale tenere'}[CL.st]||'';
+  el.className='clst '+CL.st;el.textContent=t;el.hidden=!show;
+  let cf=document.getElementById('clconf');
+  if(CL.conflict){if(!cf){cf=document.createElement('div');cf.id='clconf';document.body.appendChild(cf)}
+    cf.innerHTML=`<div class="scrim"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="clc-t"><h2 id="clc-t">Partita salvata da un altro dispositivo</h2>
+     <p>Questa partita è stata salvata anche da un altro dispositivo (o da un'altra scheda) dopo che l'hai aperta qui. Quale versione vuoi tenere?</p>
+     <div class="row"><button class="btn primary" data-clc="mine">Tieni questa versione</button><button class="btn" data-clc="theirs">Usa quella dell'altro dispositivo</button></div>
+     <p class="small muted">La versione che non scegli viene persa.</p></div></div>`}
+  else if(cf)cf.remove()}
+const _renderCL=render;
+render=function(){const r=_renderCL.apply(this,arguments);try{clPaint()}catch(e){}return r};
+
+/* ---------- invio al cloud: ritardato, in fila, con nuovi tentativi ---------- */
+function clMark(k){CL.pend.add(k);clSavePend();clSchedule()}
+function clSchedule(ms){if(CL.phase!=='ready')return;if(!CL.since)CL.since=Date.now();
+  const wait=ms!=null?ms:Math.max(0,Math.min(3000,20000-(Date.now()-CL.since)));
+  clearTimeout(CL.timer);CL.timer=setTimeout(clFlush,wait);if(CL.st!=='offline'&&CL.st!=='error')clSt('saving')}
+async function clFlush(){if(CL.busy||CL.phase!=='ready'){if(CL.busy)clSchedule(1500);return}
+  CL.busy=true;CL.since=0;let failed=false;
+  try{for(const key of [...CL.pend]){if(CL.conflict&&CL.conflict.key===key)continue;
+      const p=clKey(key),v=LS.getItem(key);if(!p||v==null){CL.pend.delete(key);continue}
+      const info=clRiep(p.sid,p.k);if(!info){CL.pend.delete(key);continue}
+      const json=clToJson(v);
+      try{let row=CL.rows[key];
+        if(row){const res=await CL.db.salvaPartita(row.id,json,info.r,row.u,info.nome!==row.nome?info.nome:null);
+          if(res.ok){row.u=res.updated_at;row.nome=info.nome}
+          else if(res.conflitto){CL.conflict={key,u:res.cloud.updated_at};continue}
+          else if(res.mancante){delete CL.rows[key];row=null}}
+        if(!row){const d=await CL.db.creaPartita(info.nome,json,info.r);CL.rows[key]={id:d.id,u:d.updated_at,nome:info.nome}}
+        CL.pend.delete(key)}
+      catch(e){failed=true;CL.lastErr=clErr(e);break}}}
+  finally{CL.busy=false;clSavePend()}
+  if(failed){CL.fails++;clSt(navigator.onLine===false?'offline':'error');clearTimeout(CL.timer);CL.timer=setTimeout(clFlush,Math.min(60000,5000*CL.fails))}
+  else{CL.fails=0;if(CL.pend.size&&!CL.conflict)clSchedule(500);else clSt(CL.conflict?'conflict':'ok')}
+  clPaint()}
+addEventListener('online',()=>{if(CL.phase==='ready'&&CL.pend.size){CL.fails=0;clSchedule(200)}});
+async function clIdx(){/* rinomina di una carriera fatta dall'elenco */
+  for(const s of slotIdx().slots){const key=skey(s.id,'auto'),row=CL.rows[key];if(row&&s.nome&&s.nome!==row.nome)clMark(key)}}
+const clExt={write(k,v){if(CL.phase!=='ready')return;if(k===IDX){clIdx();return}if(clKey(k))clMark(k)},
+  remove(k){if(CL.phase!=='ready'||!clKey(k))return;CL.pend.delete(k);clSavePend();const row=CL.rows[k];
+    if(row){delete CL.rows[k];CL.db.eliminaPartita(row.id).catch(()=>{try{toast('Eliminazione nel cloud non riuscita: riprova più tardi.')}catch(e){}})}}};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-clc]');if(!b||!CL.conflict)return;
+  const {key}=CL.conflict,row=CL.rows[key],p=clKey(key);b.disabled=true;
+  if(b.dataset.clc==='mine'){if(row)row.u=null;CL.conflict=null;clMark(key);clSchedule(0);clPaint();return}
+  CL.conflict=null;CL.pend.delete(key);clSavePend();clPaint();
+  await clSync(true);
+  if(p&&S&&S.slot===p.sid&&(S.phase==='game'||S.phase==='final'))ACT.load({s:p.sid,k:'auto'});else render()});
+
+/* ---------- all'accesso: scarico le partite e unisco la copia sul dispositivo ---------- */
+async function clSync(quiet){const uid=CL.user.id,owner=clGet('ceo-cloud-owner');
+  if(!quiet){CL.phase='sync';render()}
+  await LS.ready;
+  CL.pend=new Set(owner===uid?JSON.parse(clGet('ceo-cloud-pend')||'[]'):[]);
+  const L=slotIdx(),mine=owner===uid;
+  if(!owner&&!CL.imp.length)CL.imp=L.slots.filter(s=>LS.has(skey(s.id,'auto')));
+  let list;
+  try{list=await CL.db.elencoPartite()}
+  catch(e){if(mine){CL.offline=true;CL.phase='ready';LS.setExt(clExt);MAXC=Math.max(2,L.slots.length);clSt('offline');render();setTimeout(()=>{if(CL.offline)clRetrySync()},15000);return}
+    CL.phase='syncerr';CL.lg.msg=clErr(e);render();return}
+  CL.offline=false;CL.rows={};
+  const out={slots:[]},cars=list.filter(r=>r.riepilogo&&r.riepilogo.tipo==='carriera'),mans=list.filter(r=>r.riepilogo&&r.riepilogo.tipo==='manuale');
+  const keysOf=s=>[skey(s.id,'auto'),...(s.manual||[]).map(m=>skey(s.id,m.k))];
+  const getRow=async(r,key)=>{const p=await CL.db.caricaPartita(r.id);await LS.putMem(key,clFromJson(p.stato))};
+  for(const r of cars){const sid=r.riepilogo.sid,key=skey(sid,'auto'),loc=mine?L.slots.find(s=>s.id===sid):null;
+    CL.rows[key]={id:r.id,u:r.updated_at,nome:r.nome};
+    const myMans=mans.filter(m=>m.riepilogo.sid===sid);
+    myMans.forEach(m=>{CL.rows[skey(sid,m.riepilogo.k)]={id:m.id,u:m.updated_at,nome:m.nome}});
+    if(loc&&keysOf(loc).some(k=>CL.pend.has(k))){/* modifiche fatte qui e non ancora inviate: vince la copia del dispositivo */
+      for(const m of myMans){const k=skey(sid,m.riepilogo.k);if(!LS.has(k)&&!CL.pend.has(k)){await getRow(m,k);if(!(loc.manual||[]).some(x=>x.k===m.riepilogo.k))(loc.manual=loc.manual||[]).push(m.riepilogo.m)}}
+      out.slots.push({...loc,nome:loc.nome||r.nome});continue}
+    await getRow(r,key);
+    const slot={...(r.riepilogo.slot||{}),id:sid,nome:r.nome,manual:[]};
+    for(const m of myMans){await getRow(m,skey(sid,m.riepilogo.k));slot.manual.push(m.riepilogo.m)}
+    out.slots.push(slot)}
+  if(mine)for(const s of L.slots){if(out.slots.some(x=>x.id===s.id))continue;
+    if(CL.pend.has(skey(s.id,'auto')))out.slots.push(s);/* creata qui senza connessione */
+    else for(const k of keysOf(s))await LS.forget(k)}/* eliminata da un altro dispositivo */
+  else if(owner&&owner!==uid)for(const s of L.slots)for(const k of keysOf(s))await LS.forget(k);/* dati di un altro account */
+  /* salvataggi manuali rimasti senza carriera */
+  for(const m of mans)if(!out.slots.some(s=>s.id===m.riepilogo.sid))CL.db.eliminaPartita(m.id).catch(()=>{});
+  MAXC=Math.max(2,out.slots.length);
+  await LS.putMem(IDX,JSON.stringify(out));
+  clPut('ceo-cloud-owner',uid);clSavePend();
+  CL.phase='ready';LS.setExt(clExt);clSt(CL.pend.size?'saving':'ok');
+  if(CL.pend.size)clSchedule(300);
+  if(!quiet)render()}
+async function clRetrySync(){if(CL.phase!=='ready'||!CL.offline)return;try{await CL.db.elencoPartite()}catch(e){setTimeout(clRetrySync,30000);return}
+  await clFlush();if(!CL.pend.size)await clSync(true);if(S&&S.phase==='intro')render()}
+
+/* ---------- avvio ---------- */
+window.CLOUD_START=async function(m){if(!CL_CAND||CL.hosted)return;CL.db=m;CL.hosted=true;
+  try{CL.user=await m.utenteCorrente()}catch(e){CL.user=null}
+  if(CL.user)await clSync();else{CL.phase='login';render()}};
+window.CLOUD_FAIL=function(){if(CL.hosted)return;CL.phase='off';if(S&&S.phase==='intro')render()};
+setTimeout(()=>{if(CL.phase==='checking')window.CLOUD_FAIL()},12000);
+
+/* ---------- schermate ---------- */
+function vClWrap(inner){return `<div class="splash-wrap"><div class="splash-glow" aria-hidden="true"></div><canvas class="guill splash-g" data-color="rgba(233,196,106,.42)" data-center="1" aria-hidden="true"></canvas>
+  <div class="splash-in"><h1 class="sp-title"><img class="sp-logo" src="logo/ceo-logo-scuro.svg" alt="CEO"></h1>${inner}</div></div>`}
+function vLogin(){const g=CL.lg,code=g.step==='code',left=Math.max(0,Math.ceil((g.until-Date.now())/1000));
+  return vClWrap(`<div class="cl-box">
+   <h2 class="cl-h">${code?'Inserisci il codice':'Entra nel gioco'}</h2>
+   ${code?`<p>Ti abbiamo mandato un codice di 6 cifre a <b>${esc(g.email)}</b>.<br>Non lo trovi? <b>Controlla anche la cartella spam.</b></p>
+     <label class="cl-l" for="lg-code">Codice</label><input id="lg-code" class="cl-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-describedby="lg-msg">
+     <button class="sp-btn gold" data-act="clverify" ${g.busy?'disabled':''}>${g.busy?'Controllo…':'Entra'}</button>
+     <div class="row" style="justify-content:center;gap:8px"><button class="sp-btn line sm" data-act="clresend" ${g.busy?'disabled':''}>${left?`Nuovo codice tra ${left} s`:'Mandami un nuovo codice'}</button><button class="sp-btn line sm" data-act="clback">Cambia email</button></div>`
+   :`<p>Inserisci la tua email: ti mandiamo un codice per entrare. Non serve nessuna password.</p>
+     <label class="cl-l" for="lg-email">Email</label><input id="lg-email" class="cl-in" type="email" inputmode="email" autocomplete="email" value="${esc(g.email)}" placeholder="nome@esempio.it" aria-describedby="lg-msg">
+     <button class="sp-btn gold" data-act="clsend" ${g.busy?'disabled':''}>${g.busy?'Invio…':'Mandami il codice'}</button>`}
+   <p id="lg-msg" class="cl-msg ${g.err?'err':''}" role="status" aria-live="polite">${esc(g.msg||'')}</p>
+   <p class="cl-priv">Privacy: usiamo la tua email solo per farti entrare e collegare a te le tue partite. Email e salvataggi sono conservati su Supabase, con server nell'Unione Europea (Francoforte), e non vengono ceduti a nessuno. Puoi chiedere in ogni momento di cancellare l'account e tutti i dati.</p>
+  </div>`)}
+function vClWait(){const err=CL.phase==='syncerr';
+  return vClWrap(`<div class="cl-box">${err?`<h2 class="cl-h">Non riesco a caricare le tue partite</h2><p class="cl-msg err">${esc(CL.lg.msg||'')}</p>
+   <div class="row" style="justify-content:center;gap:8px"><button class="sp-btn gold" data-act="clretry">Riprova</button><button class="sp-btn line" data-act="clout">Esci</button></div>`
+   :`<p class="sp-lead" role="status">${CL.phase==='checking'?'Avvio del gioco…':'Carico le tue partite…'}</p>`}</div>`)}
+const _vIntroCL=vIntro;
+vIntro=function(){
+  if(CL.phase==='checking'||CL.phase==='sync'||CL.phase==='syncerr')return vClWait();
+  if(CL.phase==='login')return vLogin();
+  let h=_vIntroCL();
+  if(CL.phase!=='ready')return h;
+  const ix=slotIdx();let i=0;
+  h=h.replace(/<p class="sp-eyebrow" style="margin:0 0 4px">Carriera<\/p><h3>[^<]*<\/h3>/g,mt=>{const s=ix.slots[i++];if(!s)return mt;
+    if(CL.ren===s.id)return `<p class="sp-eyebrow" style="margin:0 0 4px">Carriera</p><div class="row" style="gap:6px"><input id="cl-ren" class="cl-in sm" maxlength="80" value="${esc(s.nome||s.ceo||'')}" aria-label="Nuovo nome della partita"><button class="sp-btn gold sm" data-act="clrenok" data-v="${s.id}">Salva</button><button class="sp-btn line sm" data-act="clrenno">Annulla</button></div>`;
+    return `<p class="sp-eyebrow" style="margin:0 0 4px">Carriera</p><h3>${esc(s.nome||s.ceo||'')}</h3>${s.nome?`<p class="small muted" style="margin:2px 0 0">${esc(s.ceo||'')}</p>`:''}`});
+  h=h.replace(/(<button class="sp-btn line sm" data-act="askdel" data-v="([^"]+)">Elimina la carriera<\/button>)/g,(mt,b,id)=>`<span class="row" style="gap:6px;justify-content:center"><button class="sp-btn line sm" data-act="clren" data-v="${id}">Rinomina</button>${b}</span>`);
+  const imp=!CL.impHide&&CL.imp.filter(s=>!ix.slots.some(x=>x.id===s.id)).length;
+  const acct=`<div class="cl-acct"><span>☁️ Partite salvate nel tuo account <b>${esc(CL.user&&CL.user.email||'')}</b>${CL.offline?' · offline, uso la copia sul dispositivo':''}</span>
+    <span class="row" style="gap:6px;justify-content:center"><button class="sp-btn line sm" data-act="climpfile">Importa una carriera da file</button><button class="sp-btn line sm" data-act="clout">Esci</button></span>
+    ${UI.confirm==='clout'?`<div class="sp-confirm">Alcuni salvataggi non sono ancora arrivati nel cloud: se esci adesso li perdi. <button class="sp-btn gold sm" data-act="cloutok">Esci comunque</button><button class="sp-btn line sm" data-act="cancel">Resta</button></div>`:''}
+    ${imp?`<div class="sp-confirm">Su questo dispositivo ci sono ${imp===1?'una carriera salvata':imp+' carriere salvate'} prima dell'accesso. <button class="sp-btn gold sm" data-act="climp">Importale nel mio account</button><button class="sp-btn line sm" data-act="climpno">Non ora</button></div>`:''}</div>`;
+  return h.replace('<p class="sp-tag">',acct+'<p class="sp-tag">')};
+
+/* ---------- esporta / importa una carriera (per portare le partite da claude.ai alla versione online) ---------- */
+function clPack(sid){const s=slotIdx().slots.find(x=>x.id===sid);if(!s)return null;const saves={};
+  for(const k of ['auto',...(s.manual||[]).map(m=>m.k)]){const v=LS.getItem(skey(sid,k));if(v!=null)saves[k]=clToJson(v)}
+  return {formato:'ceo-carriera',versione:1,esportata:new Date().toISOString(),slot:s,saves}}
+function clAddCareer(o){if(!o||o.formato!=='ceo-carriera'||!o.slot||!o.saves||!o.saves.auto)throw new Error('formato');
+  JSON.parse(o.saves.auto);
+  const ix=slotIdx();let sid=String(o.slot.id||'');if(!/^s[a-z0-9]+$/.test(sid)||ix.slots.some(x=>x.id===sid))sid='s'+uid();
+  const slot={...o.slot,id:sid,manual:(o.slot.manual||[]).filter(m=>o.saves[m.k]!=null)};
+  for(const [k,j] of Object.entries(o.saves))if(k==='auto'||slot.manual.some(m=>m.k===k))LS.setItem(skey(sid,k),clFromJson(j));
+  ix.slots.push(slot);MAXC=Math.max(MAXC,ix.slots.length);putIdx(ix);return slot}
+Object.assign(ACT,{
+  clsend(){const g=CL.lg,el=document.getElementById('lg-email'),em=(el?el.value:g.email).trim();g.email=em;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){g.msg='L\'indirizzo email non sembra valido.';g.err=true;render();return}
+    if(Date.now()<g.until&&g.step==='code'){render();return}
+    g.busy=true;g.msg='';render();
+    CL.db.inviaCodice(em).then(()=>{g.step='code';g.until=Date.now()+60000;g.msg='Codice inviato. Scade tra un\'ora.';g.err=false;clTick()},e=>{g.msg=clErr(e);g.err=true})
+      .finally(()=>{g.busy=false;render();setTimeout(()=>{const c=document.getElementById(g.step==='code'?'lg-code':'lg-email');c&&c.focus()},30)})},
+  clresend(){const g=CL.lg;if(Date.now()<g.until){g.msg='Aspetta qualche secondo prima di chiedere un nuovo codice.';g.err=false;render();return}g.step='code';ACT.clsend()},
+  clback(){const g=CL.lg;g.step='email';g.msg='';g.err=false;render()},
+  clverify(){const g=CL.lg,el=document.getElementById('lg-code'),c=(el?el.value:'').replace(/\D/g,'');
+    if(c.length!==6){g.msg='Il codice è di 6 cifre.';g.err=true;render();return}
+    g.busy=true;g.msg='';render();
+    CL.db.verificaCodice(g.email,c).then(async u=>{CL.user=u;g.busy=false;g.msg='';g.step='email';await clSync()},e=>{g.busy=false;g.msg=clErr(e);g.err=true;render()})},
+  clretry(){clSync()},
+  async clout(){if(CL.pend.size&&CL.phase==='ready'){await clFlush();if(CL.pend.size){UI.confirm='clout';render();return}}ACT.cloutok()},
+  async cloutok(){UI.confirm=null;LS.setExt(null);clearTimeout(CL.timer);
+    try{await CL.db.esci()}catch(e){}
+    for(const s of slotIdx().slots)for(const k of ['auto',...(s.manual||[]).map(m=>m.k)])await LS.forget(skey(s.id,k));
+    for(let i=LS.length-1;i>=0;i--){const k=LS.key(i);if(k&&k.startsWith('ceo-save-'))await LS.forget(k)}
+    await LS.putMem(IDX,JSON.stringify({slots:[]}));clPut('ceo-cloud-pend',null);clPut('ceo-cloud-owner',null);
+    Object.assign(CL,{user:null,rows:{},pend:new Set(),conflict:null,imp:[],phase:'login',offline:false});MAXC=2;
+    S=freshState();UI.modal=null;render();scrollTo(0,0)},
+  clren(d){CL.ren=d.v;render();setTimeout(()=>{const i=document.getElementById('cl-ren');i&&i.select()},30)},
+  clrenno(){CL.ren=null;render()},
+  clrenok(d){const i=document.getElementById('cl-ren'),n=(i?i.value:'').trim().slice(0,80);CL.ren=null;
+    if(n){const ix=slotIdx(),s=ix.slots.find(x=>x.id===d.v);if(s){s.nome=n;putIdx(ix)}}render()},
+  climp(){let n=0;for(const s of CL.imp){if(slotIdx().slots.some(x=>x.id===s.id))continue;
+      const o={formato:'ceo-carriera',slot:s,saves:{}};for(const k of ['auto',...(s.manual||[]).map(m=>m.k)]){const v=LS.getItem(skey(s.id,k));if(v!=null)o.saves[k]=clToJson(v)}
+      try{clAddCareer(o);n++}catch(e){}}
+    CL.imp=[];toast(n?`Importat${n===1?'a una carriera':'e '+n+' carriere'}: le sto salvando nel tuo account.`:'Niente da importare.')},
+  climpno(){CL.impHide=true;render()},
+  climpfile(){let f=document.getElementById('cl-file');if(!f){f=document.createElement('input');f.type='file';f.id='cl-file';f.accept='.json,application/json';f.hidden=true;document.body.appendChild(f);
+      f.addEventListener('change',()=>{const file=f.files&&f.files[0];f.value='';if(!file)return;
+        file.text().then(t=>{const s=clAddCareer(JSON.parse(t));toast(`Carriera di ${s.ceo||'CEO'} importata: la sto salvando nel tuo account.`)}).catch(()=>toast('Il file non è una carriera di CEO valida.'))})}
+    f.click()},
+  clexport(){const o=clPack(S.slot);if(!o){toast('Salva prima la partita.');return}
+    const name=`ceo-carriera-${(o.slot.ceo||'partita').replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()}.json`;
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();
+      setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('File della carriera scaricato.')}catch(e){toast('Download non riuscito su questo dispositivo.')}}
+});
+function clTick(){if(CL.phase!=='login'||CL.lg.step!=='code')return;const b=document.querySelector('[data-act="clresend"]');
+  const left=Math.max(0,Math.ceil((CL.lg.until-Date.now())/1000));if(b)b.textContent=left?`Nuovo codice tra ${left} s`:'Mandami un nuovo codice';if(left)setTimeout(clTick,1000)}
+document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target&&e.target.id;
+  if(id==='lg-email'){e.preventDefault();ACT.clsend()}else if(id==='lg-code'){e.preventDefault();ACT.clverify()}else if(id==='cl-ren'){e.preventDefault();const b=document.querySelector('[data-act="clrenok"]');b&&ACT.clrenok(b.dataset)}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='lg-code'){const v=e.target.value.replace(/\D/g,'').slice(0,6);if(v!==e.target.value)e.target.value=v;if(v.length===6&&!CL.lg.busy)ACT.clverify()}});
+/* esportazione nel riquadro dei salvataggi (anche su claude.ai) */
+{const _vs=vSaves;vSaves=function(){return _vs().replace('<button class="btn" data-act="tomenu">','<button class="btn" data-act="clexport" title="Scarica un file con la carriera, per importarla nella versione online">Esporta carriera</button><button class="btn" data-act="tomenu">')}}
+{const st=document.createElement('style');st.textContent=`
+.cl-box{display:flex;flex-direction:column;gap:12px;align-items:stretch;width:min(420px,100%);background:rgba(8,9,14,.9);border:1px solid rgba(217,170,79,.3);border-radius:16px;padding:24px;text-align:left;color:#f3efe6}
+.cl-box p{margin:0;color:#d8d3c8}.cl-h{margin:0;font-family:var(--f-display);font-size:1.5rem;text-align:center}
+.cl-l{font-size:.82rem;color:#d9aa4f;font-weight:600;margin-bottom:-6px}
+.cl-in{font:inherit;font-size:1.05rem;padding:12px 14px;border-radius:10px;border:1px solid #4a4536;background:#0d0f16;color:#f3efe6;width:100%;box-sizing:border-box}
+.cl-in:focus-visible{outline:2px solid #f0d48a;outline-offset:2px}.cl-in.sm{font-size:.95rem;padding:8px 10px;width:auto;flex:1;min-width:0}
+#lg-code{letter-spacing:.4em;text-align:center;font-size:1.4rem}
+.cl-msg{min-height:1.2em;font-size:.9rem}.cl-msg.err{color:#ff9d8f!important}
+.cl-priv{font-size:.76rem;color:#a39e93!important;border-top:1px solid #2a2f3c;padding-top:10px}
+.cl-acct{display:flex;flex-direction:column;gap:8px;align-items:center;font-size:.85rem;color:#d8d3c8}
+.clst{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:19;font-size:.78rem;padding:6px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none}
+.clst.error,.clst.offline,.clst.conflict{border-color:#d9822b;color:#b45309;font-weight:600}
+#clconf .scrim{z-index:40}`;document.head.appendChild(st)}
+
 try{window.claude?.hot?.snapshot?.(()=>({S,UI}))}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+</script>
+<script type="module">
+/* versione online: carica db.js (Supabase). Se manca, il gioco resta con i salvataggi di sempre. */
+if(window.CLOUD&&window.CLOUD.phase==='checking'){try{const m=await import('./db.js');await window.CLOUD_START(m)}catch(e){console.warn('Cloud non disponibile:',e&&e.message);window.CLOUD_FAIL&&window.CLOUD_FAIL()}}
 </script>
