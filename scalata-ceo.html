@@ -9507,6 +9507,129 @@ gmProps89=function(c){const out=_gmProps90(c);try{const A=SXA90[c.sector];if(!A)
 const _gmPropDo90=gmPropDo89;
 gmPropDo89=function(c,p){if(p.type==='sx'){const out=sxBuy90(c,p.sx,'Il direttore generale');return out?(SXA90[c.sector].items[p.sx].n.toLowerCase()):'investimento non possibile (cassa insufficiente)'}return _gmPropDo90(c,p)};
 
+/* ===== v91: nelle aziende senza produzione (software, logistica, hotel, installatori, ristorazione) non ci sono linee, turni, fermi macchina né stabilimento:
+   il limite è il personale (e i mezzi, le camere, le squadre, i locali comprati negli investimenti del settore) ===== */
+const NOPROD91=['tech','logistics','tourism','energy','food'];
+const noProd91=c=>!!c&&NOPROD91.includes(c.sector);
+const LOADW91={tech:'Carico di lavoro del team',logistics:'Uso della flotta',tourism:'Occupazione delle camere',energy:'Carico delle squadre',food:'Coperti occupati'};
+const CAPW91={tech:'capacità del team',logistics:'capacità di trasporto',tourism:'camere',energy:'cantieri gestibili',food:'coperti'};
+function g91Cap(c){let f=1;try{const A=SXA90[c.sector],p=c.plant;if(A&&p&&p.sx)for(const k in p.sx)f+=(A.items[k]&&A.items[k].cap||0)*p.sx[k]}catch(e){}return f+(c.g91c||0)}
+const _plantCap91=plantCap;
+plantCap=function(c){if(noProd91(c)){let se=.5;try{se=slotEff(c,'prod')}catch(e){}return 1.1*(.96+.08*se)*g91Cap(c)}return _plantCap91(c)*(1+(c.g91c||0))};
+const _plantVar91=plantVar;
+plantVar=function(c){return _plantVar91(c)*(c.g91v||1)};
+const _plantWeek91=plantWeek;
+plantWeek=function(c){if(noProd91(c)){try{ensureOpsSlots(c)}catch(e){}return}return _plantWeek91(c)};
+const _capWeek91=capWeek;
+capWeek=function(c){if(noProd91(c)){const r=c.last;if(r&&r.cap){const u=r.demand/r.cap;c.short=u>1.005?(c.short||0)+1:0;c.warnU=0;c.otPct=0}return}return _capWeek91(c)};
+/* niente proposte su linee, turni, stabilimenti e manutenzione impianti */
+const NOPK91=['low','auto','addline','maint','prev','kz','bal','close','newsite','consol','buyrented','peak','closmaint'];
+const _pr72Make91=pr72Make;
+pr72Make=function(c,k,force){if(noProd91(c)&&NOPK91.includes(k))return false;return _pr72Make91(c,k,force)};
+/* la pagina operativa: solo investimenti del settore e fornitori; niente vista dello stabilimento */
+const _vPlant91=vPlant;
+vPlant=function(){const c=selComp();if(!noProd91(c))return _vPlant91();if(UI.plv87==='pl')UI.plv87='sx';
+  return _vPlant91().replace(/<button class="pickbtn" data-act="plv87" data-v="pl"[^>]*>[^<]*<\/button>/,'').replace(/Uso della capacità/g,LOADW91[c.sector]).replace(/capacità \+/g,CAPW91[c.sector]+' +').replace(': capacità inutilizzata',': personale e risorse sottoutilizzati').replace(': servono più risorse',': servono più persone e risorse')};
+/* nel resoconto del DG: carico del personale, non capacità produttiva */
+const _vGMRepBody91=vGMRepBody;
+vGMRepBody=function(m){const h=_vGMRepBody91(m),c=cById(m.cid);if(!noProd91(c))return h;
+  return h.replace(/Uso della capacità produttiva|Uso della capacità del team|Uso della capacità di trasporto|Uso della capacità [a-zà]+(?: [a-z]+)?/,LOADW91[c.sector]).replace('capacità inutilizzata','personale e risorse sottoutilizzati')};
+
+/* ===== v91: molte più proposte dei manager, diverse per settore, mese e anno, e più grandi quando l'azienda fattura di più =====
+   f = costo in quota dei ricavi trimestrali; y0 = anno da cui esiste; rmin = fatturato annuo minimo (milioni); mo = mesi (0 = gennaio);
+   ef: q qualità, b brand, e efficienza, m morale, share clienti, v costi variabili in meno, cap capacità; str = strategica (decide sempre il CEO) */
+const G91=[
+  /* per tutti i settori */
+  {id:'crm',s:'*',n:'Nuovo CRM per le vendite',d:'Un unico archivio clienti e offerte: i venditori seguono meglio le trattative.',f:.03,ef:{share:.02,e:2},pro:['Meno clienti persi per strada'],con:['Tre mesi di adattamento']},
+  {id:'erp',s:'*',rmin:15,n:'Nuovo gestionale ERP',d:'Amministrazione, acquisti e magazzino in un solo sistema.',f:.06,ef:{e:4,v:.01},pro:['Processi più rapidi e meno errori'],con:['Progetto lungo e impegnativo']},
+  {id:'cyber',s:'*',n:'Piano di sicurezza informatica',d:'Backup, antivirus gestito e formazione contro le truffe via email.',f:.02,ef:{q:1,e:1},pro:['Meno rischi di attacchi e fermi'],con:['Non porta ricavi diretti']},
+  {id:'aiass',s:'*',y0:2027,n:'Assistente di intelligenza artificiale per gli uffici',d:'Licenze AI per scrivere offerte, riassumere documenti e rispondere ai clienti.',f:.03,ef:{e:3,m:1},pro:['Uffici più produttivi'],con:['Serve formazione e qualche regola']},
+  {id:'aiagent',s:'*',y0:2029,rmin:30,n:'Automazione dei processi con agenti AI',d:'Agenti software che gestiscono ordini, fatture e richieste ripetitive.',f:.06,ef:{e:6,v:.02},pro:['Costi in calo in modo stabile'],con:['Progetto delicato da avviare']},
+  {id:'welfare',s:'*',n:'Piano welfare aziendale',d:'Buoni spesa, assistenza sanitaria e orari più flessibili.',f:.02,ef:{m:5},pro:['Morale più alto e meno dimissioni'],con:['Costo ricorrente da sostenere']},
+  {id:'academy',s:'*',rmin:40,n:'Academy interna di formazione',d:'Un programma di corsi per crescere i manager di domani.',f:.03,ef:{m:3,q:2,e:1},pro:['Competenze in casa'],con:['Ore sottratte al lavoro']},
+  {id:'campaign',s:'*',rmin:12,n:'Campagna pubblicitaria nazionale',d:'TV, radio e digitale per far conoscere il marchio.',f:.05,ef:{b:5,share:.02},pro:['Marchio più conosciuto'],con:['Risultati non garantiti']},
+  {id:'fair',s:'*',mo:[0,1,7,8],n:'Stand a una fiera internazionale',d:'La fiera del settore è tra poche settimane: possiamo incontrare clienti di mezzo mondo.',f:.02,ef:{share:.02,b:1},pro:['Contatti nuovi in pochi giorni'],con:['Spesa concentrata in una settimana']},
+  {id:'esg',s:'*',y0:2027,rmin:25,n:'Bilancio di sostenibilità certificato',d:'Banche e grandi clienti lo chiedono sempre più spesso.',f:.015,ef:{b:3},pro:['Credito più facile e clienti grandi'],con:['Lavoro in più per gli uffici']},
+  {id:'led',s:'*',n:'Audit energetico e luci LED',d:'Un tecnico misura i consumi e sostituiamo l\'illuminazione.',f:.02,ef:{v:.01},pro:['Bollette più basse'],con:['Rientro in un paio d\'anni']},
+  {id:'export',s:'*',rmin:30,str:true,n:'Ufficio export per nuovi mercati',d:'Un team dedicato a cercare distributori e clienti all\'estero.',f:.06,ef:{share:.05},pro:['Crescita fuori dall\'Italia'],con:['Ci vuole tempo per i primi contratti']},
+  {id:'brand2',s:'*',rmin:80,str:true,n:'Nuova identità di marca',d:'Logo, sito e comunicazione rifatti da un\'agenzia internazionale.',f:.05,ef:{b:7},pro:['Un marchio all\'altezza delle dimensioni raggiunte'],con:['Cambio che i clienti storici devono capire']},
+  {id:'patent',s:'*',rmin:20,n:'Deposito di brevetti e marchi',d:'Proteggiamo le soluzioni che ci distinguono dai concorrenti.',f:.02,ef:{q:2,b:1},pro:['Concorrenti tenuti a distanza'],con:['Spese legali']},
+  {id:'remote',s:'*',y0:2028,n:'Lavoro ibrido e uffici ripensati',d:'Due giorni a casa per gli uffici e spazi più piccoli ma migliori.',f:.02,ef:{m:4,v:.005},pro:['Morale e attrattività per i giovani'],con:['Da organizzare bene']},
+  /* manifattura */
+  {id:'cobot',s:'manuf',n:'Robot collaborativi in produzione',d:'Robot che lavorano accanto agli operatori nelle fasi più faticose.',f:.06,ef:{cap:.05,e:3},pro:['Più pezzi e meno infortuni'],con:['Investimento iniziale importante']},
+  {id:'iot',s:'manuf',y0:2027,n:'Sensori sulle macchine',d:'Sappiamo in anticipo quando una macchina sta per guastarsi.',f:.03,ef:{e:3,cap:.02},pro:['Meno fermi improvvisi'],con:['Serve qualcuno che legga i dati']},
+  {id:'lean',s:'manuf',n:'Progetto lean con consulenti',d:'Tre mesi di lavoro sui reparti per eliminare sprechi e attese.',f:.02,ef:{e:4,v:.01},pro:['Più efficienza senza comprare macchine'],con:['Le persone devono cambiare abitudini']},
+  {id:'print3d',s:'manuf',y0:2028,n:'Stampa 3D per prototipi e ricambi',d:'Prototipi in giorni invece che in settimane.',f:.03,ef:{q:3},pro:['Clienti serviti prima'],con:['Tecnologia da imparare']},
+  {id:'recy',s:['manuf','fashion'],y0:2027,n:'Linea con materiali riciclati',d:'I clienti chiedono prodotti più sostenibili.',f:.04,ef:{b:4,share:.02},pro:['Nuovi clienti attenti all\'ambiente'],con:['Materiali un po\' più cari']},
+  /* moda */
+  {id:'ecom',s:['fashion','food'],n:'Nuovo e-commerce',d:'Vendiamo direttamente ai clienti finali, senza intermediari.',f:.04,ef:{share:.04},pro:['Margini migliori sulle vendite online'],con:['Serve gestire resi e assistenza']},
+  {id:'flag',s:'fashion',rmin:20,str:true,n:'Negozio monomarca a Milano',d:'Un negozio in centro come vetrina del marchio.',f:.1,ef:{b:6,share:.02},pro:['Visibilità e immagine'],con:['Affitto molto alto']},
+  {id:'capsule',s:'fashion',mo:[0,1,5,6],n:'Capsule collection con un designer',d:'Una collezione limitata firmata da un nome noto, per la prossima stagione.',f:.03,ef:{b:5,share:.01},pro:['Se ne parla sui giornali e sui social'],con:['Successo non garantito']},
+  {id:'influ',s:['fashion','tourism','food'],y0:2026,n:'Campagna con creator e influencer',d:'Contenuti sui social con profili seguiti dal nostro pubblico.',f:.02,ef:{b:3,share:.01},pro:['Pubblico giovane'],con:['Rischio di scelte sbagliate']},
+  /* energia */
+  {id:'om',s:'energy',n:'Contratti di manutenzione pluriennali',d:'Offriamo ai clienti la manutenzione degli impianti per dieci anni.',f:.02,ef:{share:.03},pro:['Ricavi ricorrenti'],con:['Squadre impegnate anche dopo l\'installazione']},
+  {id:'cer',s:'energy',y0:2027,n:'Comunità energetiche con i comuni',d:'Progetti condivisi con comuni e imprese del territorio.',f:.04,ef:{share:.04,b:2},pro:['Contratti grandi e visibilità'],con:['Burocrazia lunga']},
+  {id:'appimp',s:'energy',n:'App per monitorare gli impianti',d:'Il cliente vede quanto produce e noi interveniamo prima dei guasti.',f:.03,ef:{q:3,b:1},pro:['Clienti più soddisfatti'],con:['Costo di sviluppo']},
+  {id:'fin',s:'energy',n:'Accordo con una banca per finanziare i clienti',d:'Il cliente paga l\'impianto a rate, noi incassiamo subito.',f:.01,ef:{share:.03},pro:['Vendiamo anche a chi non ha liquidità'],con:['Commissioni alla banca']},
+  /* logistica */
+  {id:'autowh',s:'logistics',rmin:20,str:true,n:'Magazzino automatico dedicato a un grande cliente',d:'Un contratto lungo in cambio di un magazzino costruito su misura.',f:.08,ef:{share:.04,cap:.04},pro:['Cliente legato per anni'],con:['Investimento legato a un solo cliente']},
+  {id:'track',s:'logistics',n:'Tracciamento delle spedizioni in tempo reale',d:'I clienti vedono dove si trova la merce in ogni momento.',f:.03,ef:{b:3,q:2},pro:['Meno telefonate e reclami'],con:['Dispositivi da installare sui mezzi']},
+  {id:'drone',s:'logistics',y0:2029,n:'Sperimentazione di consegne con droni',d:'Un progetto pilota in due città per l\'ultimo miglio.',f:.05,ef:{b:4,q:1},pro:['Immagine innovativa'],con:['Regole ancora incerte']},
+  {id:'ecomdeal',s:'logistics',n:'Contratto con un grande e-commerce',d:'Ci chiedono di gestire le consegne in tre regioni.',f:.02,ef:{share:.06},pro:['Volumi molto alti'],con:['Prezzi stretti e penali sui ritardi']},
+  {id:'rail',s:'logistics',rmin:25,n:'Trasporto intermodale su treno',d:'Le tratte lunghe in treno, camion solo all\'inizio e alla fine.',f:.05,ef:{v:.03,b:2},pro:['Costi e emissioni più bassi'],con:['Meno flessibilità sugli orari']},
+  /* turismo */
+  {id:'air',s:'tourism',n:'Pacchetti con le compagnie aeree',d:'Volo più soggiorno venduti insieme sui loro siti.',f:.02,ef:{share:.03},pro:['Clienti stranieri'],con:['Commissioni alte']},
+  {id:'wedd',s:'tourism',mo:[0,1,2],n:'Eventi e matrimoni per la prossima stagione',d:'Allestiamo spazi per matrimoni ed eventi aziendali.',f:.03,ef:{share:.03,b:1},pro:['Ricavi alti in poche date'],con:['Organizzazione complessa']},
+  {id:'summer',s:'tourism',mo:[2,3,4],n:'Campagna sui social prima dell\'estate',d:'Promozioni mirate per riempire giugno e settembre.',f:.02,ef:{share:.03,b:2},pro:['Più prenotazioni in bassa stagione'],con:['Sconti sui prezzi']},
+  {id:'loyal',s:['tourism','food'],n:'Programma fedeltà',d:'Punti e vantaggi per chi torna.',f:.02,ef:{b:2,share:.02},pro:['Clienti che tornano'],con:['Sconti da finanziare']},
+  {id:'winter',s:'tourism',mo:[8,9],n:'Offerta invernale con congressi e weekend',d:'Riempiamo le strutture anche d\'inverno.',f:.02,ef:{share:.03},pro:['Meno mesi vuoti'],con:['Personale da tenere anche d\'inverno']},
+  {id:'greenh',s:'tourism',y0:2027,n:'Pannelli solari e caldaie efficienti',d:'Bollette più basse e una certificazione verde per le strutture.',f:.05,ef:{v:.03,b:2},pro:['Costi in calo'],con:['Lavori da fare fuori stagione']},
+  /* ristorazione */
+  {id:'season',s:'food',mo:[2,5,8,11],n:'Menu della nuova stagione',d:'Piatti nuovi con i prodotti del periodo.',f:.01,ef:{q:2,b:1},pro:['Clienti incuriositi'],con:['Fornitori da rivedere']},
+  {id:'apps',s:'food',n:'Accordo con le app di consegna',d:'I nostri piatti su tutte le principali app.',f:.01,ef:{share:.03},pro:['Clienti nuovi a casa'],con:['Commissioni del 25-30%']},
+  {id:'catering',s:'food',n:'Servizio di catering per le aziende',d:'Pranzi ed eventi per gli uffici della zona.',f:.03,ef:{share:.04},pro:['Ordini grandi e programmati'],con:['Serve un furgone attrezzato']},
+  {id:'gdo',s:'food',rmin:15,str:true,n:'Prodotti a marchio nei supermercati',d:'I nostri sughi e dolci sugli scaffali della grande distribuzione.',f:.05,ef:{share:.05,b:2},pro:['Marchio in tutte le case'],con:['La GDO impone prezzi bassi']},
+  {id:'local',s:'food',n:'Filiera corta con produttori locali',d:'Materie prime dal territorio, raccontate nel menu.',f:.02,ef:{q:3,b:2},pro:['Qualità e storia da raccontare'],con:['Forniture meno regolari']},
+  /* tecnologia */
+  {id:'aifeat',s:'tech',y0:2027,n:'Funzioni di intelligenza artificiale nel prodotto',d:'Il software suggerisce, scrive e automatizza al posto dell\'utente.',f:.05,ef:{q:5,share:.03},pro:['I clienti lo chiedono'],con:['Costi di calcolo in più']},
+  {id:'partner',s:'tech',n:'Programma partner e rivenditori',d:'Consulenti e rivenditori vendono il nostro software con una provvigione.',f:.02,ef:{share:.04},pro:['Più vendite senza assumere'],con:['Margine diviso con i partner']},
+  {id:'saas',s:'tech',n:'Passaggio completo all\'abbonamento',d:'Basta licenze una tantum: tutti i clienti in abbonamento mensile.',f:.03,ef:{share:.02,v:.02},pro:['Ricavi ricorrenti e prevedibili'],con:['Il primo anno incassiamo meno']},
+  {id:'market',s:'tech',n:'Marketplace di integrazioni',d:'Il nostro software si collega ai programmi che i clienti usano già.',f:.04,ef:{q:3,share:.02},pro:['Più difficile passare a un concorrente'],con:['Manutenzione continua']},
+  {id:'bounty',s:'tech',n:'Programma di ricompense per chi trova falle',d:'Esperti esterni cercano i punti deboli prima dei criminali.',f:.01,ef:{q:2},pro:['Prodotto più sicuro'],con:['Qualche figuraccia da sistemare']},
+  {id:'mobile',s:'tech',n:'App mobile del prodotto',d:'Tutte le funzioni principali anche da telefono.',f:.04,ef:{share:.03,q:2},pro:['Clienti più giovani'],con:['Due versioni da mantenere']},
+  /* salute */
+  {id:'diag',s:'health',n:'Nuovo strumento diagnostico',d:'Esami più rapidi e precisi.',f:.06,ef:{q:6},pro:['Tempi di risposta dimezzati'],con:['Personale da formare']},
+  {id:'tele',s:'health',y0:2027,n:'Servizio di telemedicina',d:'Visite e referti anche a distanza.',f:.04,ef:{share:.04},pro:['Pazienti da tutta Italia'],con:['Regole sulla privacy da rispettare']},
+  {id:'trial',s:'health',rmin:20,str:true,n:'Studio clinico su un nuovo prodotto',d:'Un anno di sperimentazione con tre ospedali.',f:.1,ef:{q:8,b:3},pro:['Un prodotto nuovo e protetto'],con:['Esito incerto']},
+  {id:'gmp',s:'health',n:'Aggiornamento delle certificazioni di qualità',d:'Ispezione e adeguamento alle norme europee più recenti.',f:.03,ef:{q:3},pro:['Accesso a gare pubbliche'],con:['Lavoro per tutti i reparti']},
+  {id:'insur',s:'health',n:'Convenzioni con le assicurazioni sanitarie',d:'I clienti delle assicurazioni vengono da noi.',f:.02,ef:{share:.04},pro:['Flusso costante di pazienti'],con:['Tariffe concordate più basse']}
+];
+const calY91=()=>new Date(2027,0,4+absW()*7).getFullYear();
+/* le proposte possono arrivare da qualunque direttore, non solo da Operation */
+const _pr72Who91=pr72Who;
+pr72Who=function(c,who){if(who!=='g91')return _pr72Who91(c,who);const w=_pr72Who91(c,'ops');if(w)return w;
+  const k=DKEYS.filter(k=>c.depts[k]&&c.depts[k].dir).sort(()=>Math.random()-.5)[0];if(k){const d=c.depts[k].dir;return {from:d.name,role:`${DEPTS[k].role||'Direttore '+DEPTS[k].n}, ${c.name}`,sk:d.skill}}
+  return _pr72Who91(c,'cfo')};
+function g91Ok(c,it){const r=gmRevY(c);if(it.s!=='*'&&!(Array.isArray(it.s)?it.s:[it.s]).includes(c.sector))return false;if(it.y0&&calY91()<it.y0)return false;if(it.rmin&&r<it.rmin)return false;
+  if(it.mo&&!it.mo.includes(monthOf(absW())))return false;const st=c.g91=c.g91||{done:{},last:{}};if(st.done[it.id]&&!it.mo)return false;if(absW()-(st.last[it.id]??-99)<(it.mo?40:26))return false;return true}
+function g91Txt(ef,cap){return [ef.share?`clienti +${Math.round(ef.share*100)}%`:'',ef.cap?`${cap} +${Math.round(ef.cap*100)}%`:'',ef.v?`costi −${pct(ef.v,1)}`:'',ef.q?`qualità +${ef.q}`:'',ef.b?`brand +${ef.b}`:'',ef.e?`efficienza +${ef.e}`:'',ef.m?`morale +${ef.m}`:''].filter(Boolean).join(', ')}
+for(const it of G91)PR72['g91_'+it.id]={who:'g91',
+  cond:c=>g91Ok(c,it)?{id:it.id}:null,
+  mk:c=>{const Q=Math.max(.3,c.last.rev),scale=gmRevY(c)>200?' Vista la dimensione dell\'azienda, il progetto è pensato in grande.':'';
+    return {subj:it.n,cost:+(it.f*Q).toFixed(4),open:!!it.str,body:`${it.d}${scale} Effetto atteso: ${g91Txt(it.ef,CAPW91[c.sector]||'capacità')}.`,pro:it.pro||[],con:it.con||[]}},
+  run:(c,a,x,sk)=>{const st=c.g91=c.g91||{done:{},last:{}};st.done[it.id]=true;const ok=Math.random()<.5+(sk||50)/160,k=ok?1:.5,ef=it.ef;
+    if(ef.q)c.quality+=ef.q*k;if(ef.b)c.brand+=ef.b*k;if(ef.e)c.eff+=ef.e*k;if(ef.m)c.morale+=ef.m*k;if(ef.share)shareMul(c,1+ef.share*k);
+    if(ef.v)c.g91v=(c.g91v||1)*(1-ef.v*k);if(ef.cap)c.g91c=(c.g91c||0)+ef.cap*k;norm(c);
+    return ok?`Progetto riuscito: ${g91Txt(it.ef,CAPW91[c.sector]||'capacità')}.`:'Progetto avviato, ma i risultati sono la metà del previsto.'}};
+/* ogni mese ogni azienda riceve nuove proposte: di più se è grande */
+const _pr72Make91b=pr72Make;
+pr72Make=function(c,k,force){const ok=_pr72Make91b(c,k,force);if(ok&&k.startsWith('g91_')){const st=c.g91=c.g91||{done:{},last:{}};st.last[k.slice(4)]=absW()}return ok};
+function g91Month(){for(const c of S.companies){if(!c.last)continue;const r=gmRevY(c),n=1+(r>40?1:0)+(r>250?1:0)+(Math.random()<.3?1:0);
+    const ks=G91.filter(it=>g91Ok(c,it)).sort(()=>Math.random()-.5).sort((a,b)=>(b.mo?1:0)-(a.mo?1:0));let made=0;
+    for(const it of ks){if(made>=n)break;try{if(pr72Make(c,'g91_'+it.id))made++}catch(e){console.error(e)}}}}
+const _nextWeek91=nextWeek;
+nextWeek=function(){const w0=absW(),r=_nextWeek91();try{if(monthOf(absW())!==monthOf(w0))g91Month()}catch(e){console.error(e)}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
