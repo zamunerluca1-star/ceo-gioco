@@ -9337,6 +9337,105 @@ SUPK76.push('catdual','catcons','catswitch','catstake');
 const _nextWeek87=nextWeek;nextWeek=function(){try{for(const c of S.companies)if(c.last)supCat87(c)}catch(e){console.error(e)}return _nextWeek87()};
 const _pr72Make87=pr72Make;pr72Make=function(c,k,force){if(['catdual','catcons','catswitch','catstake'].includes(k)&&c.supPY&&c.supPY.y===yearOf()&&c.supPY.n>=3&&c.supPY.n<5&&!force){c.supPY.n--;const ok=_pr72Make87(c,k,force);if(!ok)c.supPY.n++;return ok}return _pr72Make87(c,k,force)};
 
+/* ===== v89: il resoconto del DG propone come migliorare ciò che non va; il DG gestisce da solo imprevisti e piccole decisioni ===== */
+/* proposte legate ai punti deboli del resoconto: sotto il suo limite il DG le attua, sopra le chiede al CEO */
+function gmProps89(c){const out=[],L=gmLim(c),sec=SECTORS[c.sector],R=gmRevY(c),D=gdOf(c),pers=((c.last&&c.last.pers)||0)*4;let ev;
+  try{ev=evalCompany(c)}catch(e){return out}
+  for(const it of ev.items.filter(i=>i.s<80)){
+    if(it.k==='Prezzo'){let np=c.price;try{np=gmBestPrice(c)}catch(e){}const ch=np/c.price-1;
+      if(Math.abs(ch)>=.01)out.push({k:it.k,type:'price',to:np,cost:0,auto:Math.abs(ch)<=.05,t:`${ch>0?'Alzare':'Abbassare'} i prezzi del ${pct(Math.abs(ch),1)}, dal ${Math.round(c.price*100)}% al ${Math.round(np*100)}% del mercato`})}
+    else if(it.k==='Investimenti'){const ratio=(c.rd/sec.rd+c.mkt/sec.mkt)/2,weak=Math.min(c.quality,c.brand);
+      if(weak<70){const f=c.quality<c.brand?'rd':'mkt',lv=ratio>=1.2?'max':'up',to=sec[f]*GD_LV[lv].m,cost=Math.max(0,(to-c[f])*R);
+        if(to>c[f]+1e-6)out.push({k:it.k,type:'bud',f,lv,cost,auto:cost<=L,t:`Portare il budget di ${f==='rd'?'ricerca e sviluppo':'marketing'} al ${pct(to,1)} del fatturato (oggi ${pct(c[f],1)}) per rafforzare ${f==='rd'?'la qualità':'il brand'}: costo circa ${fmt(cost)} l'anno`})}
+      else if(ratio>3)out.push({k:it.k,type:'budstd',cost:0,auto:true,t:'Riportare marketing e ricerca a un livello normale: qualità e brand sono già alti, risparmiamo'})}
+    else if(it.k==='Persone'&&c.morale<50&&D.ppl!=='mor'){const cost=.03*pers;
+      out.push({k:it.k,type:'ppl',cost,auto:cost<=L,t:`Mettere il morale al primo posto: stipendi +3% e incontri mensili con i reparti, costo circa ${fmt(cost)} l'anno`})}
+    else if(it.k==='Organico'){let h=0;try{h=fitHire(c)}catch(e){}
+      if(h>0){const cost=h*sec.empCost*.5;out.push({k:it.k,type:'hire',n:h,cost,auto:cost<=L,t:`Assumere ${h} persone per servire tutta la domanda: costo di inserimento circa ${fmt(h*sec.empCost*.25)}, poi stipendi per ${fmt(h*sec.empCost)} l'anno`})}
+      else if(h<0)out.push({k:it.k,type:'layoff',n:-h,cost:-h*sec.empCost*.5,auto:false,t:`Ridurre l'organico di ${-h} persone: costo delle uscite circa ${fmt(-h*sec.empCost*.5)}, il morale ne risentirà`})}
+    else if(it.k==='Squadra'){const vac=DKEYS.filter(k=>!c.depts[k].dir);if(vac.length)out.push({k:it.k,type:'info',cost:0,auto:false,t:`Nominare un direttore per ${vac.map(k=>DEPTS[k].n).join(', ')}: ti consiglio di aprire la ricerca dalla pagina Persone`})}}
+  return out}
+function gmPropDo89(c,p){const D=gdOf(c);
+  if(p.type==='price'){c.price=p.to;c.gmPrice=p.to;c.gmPrW=absW();return `prezzi al ${Math.round(p.to*100)}% del mercato`}
+  if(p.type==='bud'){D[p.f]=p.lv;D[p.f+'Set']=true;gdApply(c);return `${p.f==='rd'?'ricerca e sviluppo':'marketing'}: ${GD_LV[p.lv].n.toLowerCase()}`}
+  if(p.type==='budstd'){D.mkt='std';D.rd='std';D.mktSet=true;D.rdSet=true;gdApply(c);return 'marketing e ricerca a livello standard'}
+  if(p.type==='ppl'){D.ppl='mor';D.pplSet=true;gdApply(c);return 'priorità al morale (stipendi +3%)'}
+  if(p.type==='hire'){inW(c.id,()=>applyHire(c,p.n,null));return `assunte ${p.n} persone`}
+  if(p.type==='layoff'){inW(c.id,()=>applyHire(c,-p.n,null));return `uscite ${p.n} persone`}
+  return ''}
+const _gdReport89=gdReport;
+gdReport=function(c){_gdReport89(c);const m=S.mail.find(x=>x.kind==='gmrep'&&x.cid===c.id);if(!m||!m.rep||m.rep.props)return;
+  for(const o of S.mail)if(o!==m&&o.kind==='gmrep'&&o.cid===c.id&&o.rep&&o.rep.props)o.rep.props.forEach(p=>{if(p.st==='open')p.st='exp'});
+  const ps=gmProps89(c);
+  for(const p of ps){if(p.type==='info'){p.st='info';continue}
+    if(p.auto&&gmFree(c)){const t=gmPropDo89(c,p);p.st='done';gmDid(c,t)}else p.st='open'}
+  m.rep.props=ps;if(ps.some(p=>p.st==='open')){m.status='open';m.read=false;m.deadline=absW()+4}c.last=compute(c)};
+const _vGMRepBody89=vGMRepBody;
+vGMRepBody=function(m){let h=_vGMRepBody89(m);const P=m.rep&&m.rep.props;if(!P||!P.length)return h;
+  const lab={done:'<span class="pill good">Fatto, rientra nel mio limite</span>',exp:'<span class="pill">Superata da un resoconto più recente</span>',ok:'<span class="pill good">Approvata da te</span>',no:'<span class="pill">Non approvata</span>',info:''};
+  const box=`<section class="evalbox stack" style="gap:8px"><h4>Le mie proposte per migliorare</h4>${P.map((p,i)=>`<div class="stack" style="gap:4px"><span class="small"><b>${esc(p.k)}.</b> ${esc(p.t)}.</span>
+    ${p.st==='open'?`<div class="row" style="gap:6px"><span class="small muted">${p.type==='layoff'?'Le uscite di personale le decidi sempre tu.':p.type==='price'?'Oltre il 5% di variazione decidi tu.':p.cost>0?`Supera il mio limite di ${fmt(gmLim(cById(m.cid)))}: decidi tu.`:'Decidi tu.'}</span><button class="btn sm primary" data-act="gmrp89" data-m="${m.id}" data-i="${i}" data-v="ok">Approvo</button><button class="btn sm ghost" data-act="gmrp89" data-m="${m.id}" data-i="${i}" data-v="no">No</button></div>`:lab[p.st]||''}</div>`).join('')}</section>`;
+  const k='<section class="stack" style="gap:6px"><h4>Le direttive in corso</h4>',j=h.indexOf(k);return j<0?h+box:h.slice(0,j)+box+h.slice(j)};
+ACT.gmrp89=function(d){const m=S.mail.find(z=>z.id===d.m),c=m&&cById(m.cid),p=m&&m.rep&&m.rep.props&&m.rep.props[+d.i];if(!p||!c||p.st!=='open')return;
+  if(d.v==='ok'){const t=gmPropDo89(c,p);p.st='ok';logDec(c,`Approvata la proposta del DG: ${t}`)}else{p.st='no';if(c.gm)c.gm.morale=clamp((c.gm.morale||70)-1,0,100)}
+  if(!m.rep.props.some(x=>x.st==='open'))m.status='done';c.last=compute(c);save();render()};
+{const _ce89=typeof mailStale==='function'?mailStale:null;if(_ce89)mailStale=function(m){if(m.kind==='gmrep'&&m.rep&&m.rep.props&&m.rep.props.some(p=>p.st==='open'))return false;return _ce89(m)}}
+/* le proposte aperte nel resoconto scadono col resoconto successivo, senza penalità */
+const _nextWeek89a=nextWeek;nextWeek=function(){for(const m of S.mail)if(m.kind==='gmrep'&&m.status==='open'&&m.rep&&m.rep.props&&absW()+1>=(m.deadline||0)){m.rep.props.forEach(p=>{if(p.st==='open')p.st='exp'});m.status='done'}return _nextWeek89a()};
+
+/* il DG decide da solo i ritocchi di prezzo fino al 5% */
+const _gmPropose89=gmPropose;
+gmPropose=function(c,type,gp,subj,body){if(gmFree(c)&&type==='price'&&Math.abs(gp.to/gp.from-1)<=.05+1e-9){c.price=gp.to;c.gmPrice=gp.to;gmDid(c,`prezzi dal ${Math.round(gp.from*100)}% al ${Math.round(gp.to*100)}% del mercato`);return}return _gmPropose89(c,type,gp,subj,body)};
+
+/* imprevisti e questioni del personale delle aziende guidate dal DG: decide lui entro una settimana e lo riporta nel resoconto */
+const _sendMail89=sendMail;
+sendMail=function(o){const m=_sendMail89.apply(this,arguments);try{const c=m&&cById(m.cid);
+    if(m&&c&&gmFree(c)){if(m.kind==='event'&&m.status==='open'){m.status='gmq';m.gmq=absW()+1;m.read=true}
+      else if(m.kind==='info'&&!/Direttore generale/.test(m.role||''))m.read=true}}catch(e){}return m};
+function gmEvDo89(m){const c=cById(m.cid);m.status='open';if(!c||!c.gm)return;
+  const def=evDef(m.ev),q={Q:m.ev.Q},ctx=resolveCtx(c,m.ev.ctx);if(m.ev.kind==='p'&&!ctx){resolveMail(m,0);m.filed=true;return}
+  const opts=getOpts(def,c,ctx),sc=opts.map(o=>{try{return typeof o.s==='function'?o.s(c,q,ctx):(o.s??50)}catch(e){return 50}});
+  const best=sc.indexOf(Math.max(...sc)),i=Math.random()<clamp(.3+c.gm.skill/100*.6,.3,.95)?best:Math.floor(Math.random()*opts.length);
+  resolveMail(m,i,c.gm.name);m.read=true;m.filed=true;gmDid(c,`${m.subj.charAt(0).toLowerCase()+m.subj.slice(1)}: ${(m.choice||'').toLowerCase()}`)}
+const _nextWeek89b=nextWeek;nextWeek=function(){try{for(const m of S.mail)if(m.status==='gmq'&&absW()+1>=m.gmq)gmEvDo89(m)}catch(e){console.error(e)}return _nextWeek89b()};
+const _vMailBody89=vMailBody;
+vMailBody=function(m){if(m.status==='gmq'){const c=cById(m.cid);return mailHead(m)+`<p>${esc(m.body||'')}</p><p class="small outcome">Se ne occupa ${esc(c&&c.gm?c.gm.name:'il direttore generale')}: decide entro la prossima settimana e te lo riporta nel resoconto.</p><div class="row"><button class="btn sm" data-act="gmq89" data-v="${m.id}">Decido io</button></div>`}return _vMailBody89(m)};
+ACT.gmq89=function(d){const m=S.mail.find(z=>z.id===d.v);if(!m||m.status!=='gmq')return;m.status='open';m.deadline=Math.max(m.deadline||0,absW()+1);m.read=true;render()};
+
+/* ===== v89: ogni settore ha le sue operazioni: flotta e tratte, software e server, camere, cantieri, cucine ===== */
+const OPV89={
+  logistics:{tab:'Flotta e hub',slots:{prod:['Responsabile flotta',['Capo autisti','Autista']],maint:['Responsabile officina mezzi',['Meccanico dei mezzi','Elettrauto']]},
+    w:[['lo stabilimento',"l'hub logistico"],['dello stabilimento',"dell'hub logistico"],['allo stabilimento',"all'hub logistico"],['nello stabilimento',"nell'hub logistico"],['dallo stabilimento',"dall'hub logistico"],['uno stabilimento','un hub logistico'],['il turno di notte','le consegne notturne'],['Capannoni e stabilimenti','Depositi e hub'],['stabilimenti','hub logistici'],['stabilimento','hub logistico'],['capannoni','depositi'],['capannone','deposito'],['capacità produttiva','capacità di trasporto'],['linee di produzione','mezzi della flotta'],['linea di produzione','mezzo'],['linee produttive','mezzi della flotta'],['nuova linea','nuova tratta con nuovi mezzi'],['una linea','un mezzo'],['le linee','i mezzi'],['delle linee','dei mezzi'],['linee','mezzi'],['produzione','trasporti'],['produttivo','operativo'],['produttiva','operativa'],['produttivi','operativi'],['produttive','operative'],['Manager produzione','Responsabile flotta'],['Capoturno','Capo autisti'],['Operatore specializzato','Autista'],['Responsabile manutenzione','Responsabile officina mezzi'],['Manutentore meccanico','Meccanico dei mezzi'],['Manutentore elettrico','Elettrauto'],['turno di notte','consegne notturne'],['turni','giri di consegna'],['operai','autisti'],['Mensa e relax','Area autisti'],['pezzi','consegne']]},
+  tech:{tab:'Infrastruttura',slots:{prod:['Responsabile sviluppo software',['Team leader','Sviluppatore']],buy:['Responsabile acquisti e licenze',['Buyer IT','Addetto licenze e fornitori']],maint:['Responsabile infrastruttura IT',['Sistemista','Tecnico di rete']]},
+    w:[['Capannoni e stabilimenti','Uffici e data center'],['stabilimenti','sedi tecniche'],['stabilimento','sede tecnica'],['capannoni','uffici'],['capannone','ufficio'],['capacità produttiva','capacità del team'],['linee di produzione','team di sviluppo'],['linea di produzione','team di sviluppo'],['linee produttive','team di sviluppo'],['nuova linea','nuovo team di sviluppo e server cloud'],['una linea','un team'],['le linee','i team'],['delle linee','dei team'],['linee','team'],['produzione','sviluppo e servizio'],['produttivo','tecnico'],['produttiva','tecnica'],['produttivi','tecnici'],['produttive','tecniche'],['Manager produzione','Responsabile sviluppo software'],['Capoturno','Team leader'],['Operatore specializzato','Sviluppatore'],['Responsabile manutenzione','Responsabile infrastruttura IT'],['Manutentore meccanico','Sistemista'],['Manutentore elettrico','Tecnico di rete'],['magazzino','server e cloud'],['Magazzino','Server e cloud'],['turno di notte','reperibilità notturna'],['turni','sprint'],['operai','sviluppatori'],['pezzi','rilasci'],['macchinari','server'],['impianti','sistemi']]},
+  tourism:{tab:'Strutture',slots:{prod:['Responsabile operativo delle strutture',['Capo ricevimento','Addetto ai piani']],maint:['Responsabile manutenzione strutture',['Manutentore','Tecnico impianti']]},
+    w:[['Capannoni e stabilimenti','Hotel e strutture'],['stabilimenti','strutture'],['stabilimento','struttura'],['capannoni','edifici'],['capannone','edificio'],['capacità produttiva','capacità ricettiva'],['linee di produzione','camere'],['linee produttive','camere'],['nuova linea','nuova ala di camere'],['le linee','le camere'],['delle linee','delle camere'],['linee','camere'],['produzione','servizio agli ospiti'],['produttivo','ricettivo'],['produttiva','ricettiva'],['produttivi','ricettivi'],['produttive','ricettive'],['Manager produzione','Responsabile operativo delle strutture'],['Capoturno','Capo ricevimento'],['Operatore specializzato','Addetto ai piani'],['operai','addetti'],['pezzi','pernottamenti']]},
+  energy:{tab:'Cantieri e impianti',slots:{prod:['Responsabile cantieri',['Capo cantiere','Installatore']]},
+    w:[['stabilimenti','sedi operative'],['stabilimento','sede operativa'],['capacità produttiva','capacità di installazione'],['linee di produzione','squadre di installazione'],['linee produttive','squadre di installazione'],['nuova linea','nuova squadra di installazione'],['le linee','le squadre'],['delle linee','delle squadre'],['linee','squadre'],['produzione','installazioni'],['Manager produzione','Responsabile cantieri'],['Capoturno','Capo cantiere'],['Operatore specializzato','Installatore'],['operai','installatori'],['pezzi','impianti installati']]},
+  food:{tab:'Cucine e locali',slots:{prod:['Responsabile cucine',['Capo cuoco','Cuoco']]},
+    w:[['stabilimenti','cucine e locali'],['stabilimento','cucina centrale'],['capacità produttiva','capacità di coperti'],['linee di produzione','postazioni di cucina'],['linee produttive','postazioni di cucina'],['nuova linea','nuova postazione di cucina'],['le linee','le cucine'],['linee','cucine'],['produzione','cucina'],['Manager produzione','Responsabile cucine'],['Capoturno','Capo cuoco'],['Operatore specializzato','Cuoco'],['operai','cuochi'],['pezzi','piatti']]}
+};
+/* articoli giusti per i nomi femminili (la sede, la struttura, la cucina) */
+{const FEM={tech:['sede tecnica','sedi tecniche'],tourism:['struttura','strutture'],energy:['sede operativa','sedi operative'],food:['cucina centrale','cucine e locali']};
+  for(const [k,[s,p]] of Object.entries(FEM))OPV89[k].w.unshift(['lo stabilimento','la '+s],['dello stabilimento','della '+s],['allo stabilimento','alla '+s],['nello stabilimento','nella '+s],['dallo stabilimento','dalla '+s],['uno stabilimento','una '+s],['nuovo stabilimento','nuova '+s],['gli stabilimenti','le '+p],['degli stabilimenti','delle '+p],['agli stabilimenti','alle '+p],['negli stabilimenti','nelle '+p],['dagli stabilimenti','dalle '+p]);
+  OPV89.tech.w.unshift(['il turno di notte','la reperibilità notturna'],['una nuova linea','un nuovo team di sviluppo e server cloud'])}
+const OPRX89={};
+function opText89(c,s){const V=c&&OPV89[c.sector];if(!V||!s)return s;
+  const rx=OPRX89[c.sector]||(OPRX89[c.sector]=V.w.slice().sort((x,y)=>y[0].length-x[0].length).map(([a,b])=>[new RegExp('(^|[^A-Za-zÀ-ÿ])('+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![A-Za-zÀ-ÿ])','gi'),b]));
+  const sub=t=>{for(const [r,b] of rx)t=t.replace(r,(mm,pre,w)=>pre+(w[0]===w[0].toUpperCase()&&b[0]!==b[0].toUpperCase()?b[0].toUpperCase()+b.slice(1):b));return t};
+  return s.replace(/(^|>)([^<]+)(?=<|$)/g,(mm,a,t)=>a+sub(t))}
+function opTextDom89(root,c){const V=c&&OPV89[c.sector];if(!V||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;const L=[];while((n=w.nextNode()))L.push(n);
+  for(const t of L){const v=t.nodeValue;if(!/[a-z]{4}/i.test(v))continue;const nv=opText89(c,v);if(nv!==v)t.nodeValue=nv}
+  root.querySelectorAll('button[data-act="tab"]').forEach(b=>{if(b.textContent.trim()==='Plant')b.textContent=V.tab})}
+/* i ruoli di Operation cambiano nome a seconda del settore */
+const _ensureOps89=ensureOpsSlots;
+ensureOpsSlots=function(c){_ensureOps89(c);const V=c&&OPV89[c.sector],d=c&&c.depts&&c.depts.ops;if(!V||!d)return;
+  for(const s of d.slots){const T=V.slots[s.role];if(!T)continue;s.title=T[0];if(s.p)s.p.title=T[0];(s.collab||[]).forEach((p,j)=>{if(p)p.title=T[1][j%T[1].length]})}};
+const _vMailBody89b=vMailBody;
+vMailBody=function(m){const h=_vMailBody89b(m);try{return opText89(cById(m.cid),h)}catch(e){return h}};
+const _render89=render;
+render=function(){const r=_render89.apply(this,arguments);try{if(S&&S.phase==='game'&&!isGrp()&&UI.tab!=='posta'){const c=selComp();if(c&&OPV89[c.sector])opTextDom89(document.getElementById('app'),c)}}catch(e){}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
