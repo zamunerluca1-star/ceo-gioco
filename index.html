@@ -9543,9 +9543,12 @@ Object.assign(ACT,{
     f.click()},
   clexport(){const o=clPack(S.slot);if(!o){toast('Salva prima la partita.');return}
     const name=`ceo-carriera-${(o.slot.ceo||'partita').replace(/[^A-Za-z0-9]+/g,'-').toLowerCase()}.json`;
+    if(window.CL_DL){window.CL_DL.save({filename:name,data:JSON.stringify(o)}).then(()=>toast('File della carriera salvato.'),()=>toast('Salvataggio del file annullato.'));return}
     try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();
       setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('File della carriera scaricato.')}catch(e){toast('Download non riuscito su questo dispositivo.')}}
 });
+/* su claude.ai il file si salva tramite il permesso "downloads" della pagina */
+try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{window.CL_DL=d||null},()=>{})}catch(e){}
 function clTick(){if(CL.phase!=='login'||CL.lg.step!=='code')return;const b=document.querySelector('[data-act="clresend"]');
   const left=Math.max(0,Math.ceil((CL.lg.until-Date.now())/1000));if(b)b.textContent=left?`Nuovo codice tra ${left} s`:'Mandami un nuovo codice';if(left)setTimeout(clTick,1000)}
 document.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const id=e.target&&e.target.id;
