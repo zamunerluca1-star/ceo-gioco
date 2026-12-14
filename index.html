@@ -9570,6 +9570,15 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='lg-code'){cons
 .clst.error,.clst.offline,.clst.conflict{border-color:#d9822b;color:#b45309;font-weight:600}
 #clconf .scrim{z-index:40}`;document.head.appendChild(st)}
 
+/* ===== v88: l'indicatore di salvataggio non copre più i pulsanti: sta sopra la barra in basso e sparisce da solo ===== */
+(function(){const st=document.createElement('style');st.textContent=`.clst{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px))!important;font-size:.72rem!important;padding:4px 10px!important;opacity:.92;transition:opacity .4s}
+.clst.fade{opacity:0}
+@media (max-width:760px){.clst{bottom:calc(132px + env(safe-area-inset-bottom,0px))!important}}`;document.head.appendChild(st)})();
+let clT88=null;
+if(typeof clPaint==='function'){const _clPaint88=clPaint;clPaint=function(...a){const r=_clPaint88.apply(this,a);const el=document.getElementById('clst');if(!el)return r;
+  clearTimeout(clT88);el.classList.remove('fade');
+  if(CL.st==='ok'||CL.st==='saving'){clT88=setTimeout(()=>{el.classList.add('fade');setTimeout(()=>{if(el.classList.contains('fade'))el.hidden=true},450)},CL.st==='ok'?1500:4000)}return r}}
+
 try{window.claude?.hot?.snapshot?.(()=>({S,UI}))}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 </script>
