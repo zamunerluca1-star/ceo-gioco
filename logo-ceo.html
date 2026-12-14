@@ -1,0 +1,134 @@
+<title>Logo CEO</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: scheda del marchio. Copertina nera con l'icona, poi sezioni a fasce alternate nero/avorio per mostrare il logo nei due contesti. */
+:root{
+  --black:#05060a; --ink:#0b0d14; --ivory:#f3efe6; --gold:#d9aa4f; --gold-2:#e9c46a; --gold-deep:#b8862b;
+  --paper:#f6f3ec; --surface:#ffffff; --fg:#14161d; --muted:#5f5b52; --line:#e2dccf;
+  --f-display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --f-body:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;
+  --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#0d0f15;--surface:#151820;--fg:#ece8df;--muted:#a39e93;--line:#262a34;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0d0f15;--surface:#151820;--fg:#ece8df;--muted:#a39e93;--line:#262a34;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--black)}
+h1,h2,h3{font-family:var(--f-display);margin:0;line-height:1.1;text-wrap:balance}
+p{margin:0}
+.band{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.in{max-width:1080px;margin:0 auto;padding-block:56px;display:flex;flex-direction:column;gap:28px}
+.eyebrow{font-size:.74rem;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-deep);font-weight:600}
+.dark{background:var(--black);color:var(--ivory)}
+.dark .eyebrow{color:var(--gold)}
+.dark .muted{color:#9a958b}
+.muted{color:var(--muted)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:40px;padding-block:72px}
+.hero h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:800;letter-spacing:-.01em}
+.hero p.lead{color:#bdb8ad;font-size:1.08rem;max-width:46ch}
+.bigicon{width:100%;max-width:420px;justify-self:center;aspect-ratio:1;border-radius:22.5%;box-shadow:0 30px 80px rgba(217,170,79,.18),0 0 0 1px rgba(217,170,79,.25)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px}
+.panel{border-radius:16px;padding:40px 32px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.panel.onblack{background:var(--black);border:1px solid #1d1f27}
+.panel.onivory{background:#f6f3ec;border:1px solid #e2dccf}
+.panel img{width:100%;max-width:420px;height:auto;align-self:center}
+.panel .cap{font-size:.84rem;font-family:var(--f-mono)}
+.panel.onblack .cap{color:#9a958b}
+.panel.onivory .cap{color:#6b665c}
+.concept{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px}
+.concept div{border-top:2px solid var(--gold);padding-top:14px;display:flex;flex-direction:column;gap:6px}
+.concept h3{font-size:1.05rem}
+.phone{justify-self:center;width:min(100%,340px);aspect-ratio:9/17;border-radius:44px;background:linear-gradient(160deg,#1b2233,#0c0f17 60%);border:10px solid #111;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:56px 22px;display:grid;grid-template-columns:repeat(4,1fr);align-content:start;gap:22px 14px}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:.66rem;color:#e8e6e1}
+.app i{display:block;width:100%;aspect-ratio:1;border-radius:22.5%;background:#2a3142}
+.app img{width:100%;aspect-ratio:1;border-radius:22.5%}
+.sizes{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.sizes figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px;font-family:var(--f-mono);font-size:.78rem;color:var(--muted)}
+.sizes img{border-radius:22.5%;box-shadow:0 0 0 1px var(--line)}
+.palette{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
+.sw{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--surface)}
+.sw i{display:block;height:84px}
+.sw div{padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.sw b{font-size:.92rem}
+.sw span{font-family:var(--f-mono);font-size:.8rem;color:var(--muted)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.rule h3{font-size:1rem}
+.files{font-family:var(--f-mono);font-size:.86rem;display:flex;flex-direction:column;gap:6px}
+.files span{color:var(--muted)}
+@media (max-width:760px){.hero .in{grid-template-columns:1fr}.bigicon{max-width:300px}}
+</style>
+
+<section class="band dark hero"><div class="in">
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <p class="eyebrow">Marchio · proposta</p>
+    <h1>Il logo di CEO</h1>
+    <p class="lead">La O diventa un sigillo: un anello d'oro che racchiude il rosone della copertina. Accanto, una C e una E disegnate a mano, geometriche e sobrie. Funziona come icona di un'app, come logo per esteso e, da solo, come simbolo.</p>
+  </div>
+  <img class="bigicon" src="logo/ceo-icona-app.svg" alt="Icona dell'app CEO: logotipo avorio e oro su fondo nero, con il rosone in filigrana">
+</div></section>
+
+<section class="band"><div class="in">
+  <div style="display:flex;flex-direction:column;gap:8px"><p class="eyebrow">Logotipo</p><h2>Due versioni, per fondo scuro e per fondo chiaro</h2></div>
+  <div class="grid2">
+    <div class="panel onblack"><img src="logo/ceo-logo-scuro.svg" alt="Logo CEO per fondo scuro"><p class="cap">ceo-logo-scuro.svg · lettere avorio, sigillo oro</p></div>
+    <div class="panel onivory"><img src="logo/ceo-logo-chiaro.svg" alt="Logo CEO per fondo chiaro"><p class="cap">ceo-logo-chiaro.svg · lettere inchiostro, sigillo oro scuro</p></div>
+  </div>
+  <div class="concept">
+    <div><h3>La C</h3><p class="muted">Un arco con lo stesso spessore dell'anello. Apre la parola come una mano tesa.</p></div>
+    <div><h3>La E</h3><p class="muted">Tre barre, con quella centrale più corta. È la parte più semplice e stabile del segno.</p></div>
+    <div><h3>La O</h3><p class="muted">Un sigillo, come quello di un documento ufficiale: è la firma del CEO. Il rosone è lo stesso della copertina del gioco.</p></div>
+  </div>
+</div></section>
+
+<section class="band dark"><div class="in">
+  <div style="display:flex;flex-direction:column;gap:8px"><p class="eyebrow">Icona dell'app</p><h2>Sullo schermo del telefono</h2><p class="muted" style="max-width:62ch">Il file è un quadrato pieno da 1024 pixel: gli angoli arrotondati li applica il sistema operativo. Qui sotto la vedi già arrotondata, accanto ad altre app.</p></div>
+  <div class="grid2" style="align-items:center">
+    <div class="phone" aria-label="Schermata del telefono con l'icona CEO">
+      <div class="app"><i></i>Meteo</div><div class="app"><i></i>Mappe</div><div class="app"><i></i>Foto</div><div class="app"><i></i>Note</div>
+      <div class="app"><i></i>Posta</div><div class="app"><img src="logo/ceo-icona-app.svg" alt="">CEO</div><div class="app"><i></i>Musica</div><div class="app"><i></i>Orologio</div>
+      <div class="app"><i></i>Banca</div><div class="app"><i></i>Notizie</div><div class="app"><i></i>Salute</div><div class="app"><i></i>File</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <h3>Leggibile anche in piccolo</h3>
+      <div class="sizes">
+        <figure><img src="logo/ceo-icona-app.svg" width="180" height="180" alt="Icona a 180 pixel">180 px</figure>
+        <figure><img src="logo/ceo-icona-app.svg" width="120" height="120" alt="Icona a 120 pixel">120 px</figure>
+        <figure><img src="logo/ceo-icona-app.svg" width="60" height="60" alt="Icona a 60 pixel">60 px</figure>
+        <figure><img src="logo/ceo-icona-app.svg" width="40" height="40" alt="Icona a 40 pixel">40 px</figure>
+      </div>
+      <p class="muted">Sotto i 32 pixel, per esempio come favicon o nelle notifiche, conviene usare solo il simbolo.</p>
+      <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><img src="logo/ceo-simbolo.svg" width="120" height="120" alt="Simbolo CEO: sigillo d'oro con rosone"><img src="logo/ceo-simbolo.svg" width="32" height="32" alt="Simbolo a 32 pixel"><img src="logo/ceo-simbolo.svg" width="16" height="16" alt="Simbolo a 16 pixel"><span class="muted" style="font-family:var(--f-mono);font-size:.8rem">ceo-simbolo.svg · 120, 32, 16 px</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <div style="display:flex;flex-direction:column;gap:8px"><p class="eyebrow">Colori</p><h2>Nero, avorio e due ori</h2></div>
+  <div class="palette">
+    <div class="sw"><i style="background:#05060a"></i><div><b>Nero notte</b><span>#05060A</span></div></div>
+    <div class="sw"><i style="background:#f3efe6"></i><div><b>Avorio</b><span>#F3EFE6</span></div></div>
+    <div class="sw"><i style="background:#d9aa4f"></i><div><b>Oro sigillo</b><span>#D9AA4F</span></div></div>
+    <div class="sw"><i style="background:#e9c46a"></i><div><b>Oro rosone</b><span>#E9C46A</span></div></div>
+    <div class="sw"><i style="background:#b8862b"></i><div><b>Oro scuro, su chiaro</b><span>#B8862B</span></div></div>
+    <div class="sw"><i style="background:#0b0d14"></i><div><b>Inchiostro, su chiaro</b><span>#0B0D14</span></div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in" style="padding-top:0">
+  <div style="display:flex;flex-direction:column;gap:8px"><p class="eyebrow">Uso</p><h2>Tre regole semplici</h2></div>
+  <div class="rules">
+    <div class="rule"><h3>Spazio intorno</h3><p class="muted">Lascia libero attorno al logo almeno lo spessore di mezza lettera O.</p></div>
+    <div class="rule"><h3>Dimensione minima</h3><p class="muted">Logotipo per esteso: almeno 96 pixel di larghezza. Più in piccolo, usa il simbolo.</p></div>
+    <div class="rule"><h3>Niente effetti</h3><p class="muted">Niente ombre, contorni o colori diversi da quelli indicati. Sul chiaro usa la versione chiara, sullo scuro quella scura.</p></div>
+  </div>
+  <div class="rule"><h3>I file</h3><div class="files">
+    <div>ceo-icona-app.svg <span>· icona 1024 × 1024 per App Store e Google Play</span></div>
+    <div>ceo-logo-scuro.svg <span>· logotipo per fondi scuri</span></div>
+    <div>ceo-logo-chiaro.svg <span>· logotipo per fondi chiari</span></div>
+    <div>ceo-simbolo.svg <span>· simbolo per favicon e piccoli formati</span></div>
+  </div><p class="muted small" style="font-size:.85rem">Sono file vettoriali senza font da installare: le lettere sono disegnate come forme, quindi restano nitide a qualsiasi dimensione.</p></div>
+</div></section>
