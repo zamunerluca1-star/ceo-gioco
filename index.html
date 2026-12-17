@@ -9699,9 +9699,11 @@ function gmRoutine92(){for(const m of S.mail){if(m.status!=='open')continue;cons
     else if(m.kind==='revrep84'&&m.rr){const cost=m.rr.camp||0;if(cost>base)continue;
       if(cost<=gmLim(c)&&wGet(c.id)>cost){ACT.rr84ok({v:m.id});if(m.status!=='open')gmDid(c,`campagna sulle recensioni${cost?` (${fmt(cost)})`:''}`)}
       else{ACT.rr84no({v:m.id});m.res=`Rimandata dal direttore generale ${c.gm.name}: budget del mese già impegnato.`}}}catch(e){console.error(e)}}}
-function dig92Week(ids0){try{gmRoutine92()}catch(e){console.error(e)}const nw=S.mail.filter(m=>!ids0.has(m.id)&&!m.filed&&!m.keep92&&DIG92_K.includes(m.kind)&&!['open','gmq','held'].includes(m.status)).reverse();if(!nw.length)return;
-  let free=DIG92_FREE;const put=[],ALW=['brrep','revrep84','scda78','pr85','pubinv'];for(const m of nw){const c=m.cid&&cById(m.cid);if(!(c&&gmFree(c))&&!ALW.includes(m.kind)&&free>0){free--;continue}put.push(m)}if(!put.length)return;
-  const D=sendMail({kind:'dig92',from:'Segreteria',role:'Ufficio del CEO',status:'info',items:put.map(m=>m.id),subj:`Riepilogo della settimana: ${put.length} ${put.length===1?'comunicazione':'comunicazioni'}`});
+function dig92Week(ids0){try{gmRoutine92()}catch(e){console.error(e)}const nw=S.mail.filter(m=>!ids0.has(m.id)&&!m.filed&&!m.keep92&&DIG92_K.includes(m.kind)&&!['open','gmq','held'].includes(m.status)).reverse();
+  const dec=S.mail.filter(m=>m.dg95p).reverse();dec.forEach(m=>{m.dg95p=false});
+  let free=DIG92_FREE;const put=[],ALW=['brrep','revrep84','scda78','pr85','pubinv'];for(const m of nw){const c=m.cid&&cById(m.cid);if(!(c&&gmFree(c))&&!ALW.includes(m.kind)&&free>0){free--;continue}put.push(m)}if(!put.length&&!dec.length)return;
+  const parts=[put.length?`${put.length} ${put.length===1?'comunicazione':'comunicazioni'}`:'',dec.length?`${dec.length} ${dec.length===1?'decisione presa':'decisioni prese'} dai direttori generali`:''].filter(Boolean).join(' e ');
+  const D=sendMail({kind:'dig92',from:'Segreteria',role:'Ufficio del CEO',status:'info',items:put.map(m=>m.id),dec:dec.map(m=>m.id),subj:`Riepilogo della settimana: ${parts}`});
   for(const m of put){m.read=true;m.filed=true;m.dig92=D.id}}
 /* meno proposte contemporanee: al massimo 2 aperte per azienda */
 const _pr72Make92=pr72Make;
@@ -9868,6 +9870,19 @@ const _pr72ok95=ACT.pr72ok;
 ACT.pr72ok=function(d,el){const m=S.mail.find(x=>x.id===d.v),D=m&&PR72[m.pk];if(!D)return _pr72ok95(d,el);const oc=D.cond,os=pr72Still;
   D.cond=()=>m.par||{};pr72Still=()=>true;try{return _pr72ok95(d,el)}finally{D.cond=oc;pr72Still=os}};
 function fix95Stale(){if(!S||!S.mail||S.fix95)return;S.fix95=absW();for(const m of S.mail)if(m.kind==='pr72'&&m.status==='done'&&/la proposta non serve più/.test(m.res||'')&&m.w>=absW()-8){m.status='open';m.res=null;m.deadline=Math.max(m.deadline||0,absW()+2);m.read=false}}
+/* ===== v96: le decisioni affidate a un direttore o prese dal DG non spariscono più =====
+   - affidata a un direttore: quando decide, la mail torna in cima alla posta, non letta, con l'esito
+   - imprevisti decisi dal DG: l'esito compare nel riepilogo della settimana */
+const _resolveMail96=resolveMail;
+resolveMail=function(m,i,byPerson,...rest){const wasDeleg=!!(m&&m.status==='deleg');const r=_resolveMail96(m,i,byPerson,...rest);
+  try{if(wasDeleg&&m.status==='done'){m.read=false;m.filed=false;m.decided96=absW();const k=S.mail.indexOf(m);if(k>0){S.mail.splice(k,1);S.mail.unshift(m)}}}catch(e){}return r};
+const _gmEvDo96=gmEvDo89;
+gmEvDo89=function(m){const r=_gmEvDo96(m);try{if(m&&m.status==='done')m.dg95p=true}catch(e){}return r};
+const _vMailBody96=vMailBody;
+vMailBody=function(m){let h=_vMailBody96(m);
+  if(m&&m.kind==='dig92'&&(m.dec||[]).length){const L=m.dec.map(id=>S.mail.find(x=>x.id===id)).filter(Boolean);
+    h+=`<h4 style="margin:12px 0 4px">Decisioni prese dai direttori generali</h4><div class="stack" style="gap:6px">${L.map(x=>{const c=x.cid&&cById(x.cid);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${c?`<b>${esc(c.name)}</b> · `:''}${esc(x.subj||'')}<br><span class="muted">${esc(x.by||'Il DG')} ha scelto: «${esc(x.choice||'—')}»${x.out?`. ${esc(String(x.out).slice(0,160))}`:''}</span></span><button class="btn sm" data-act="msel" data-v="${x.id}">Apri</button></div>`}).join('')}</div>`}
+  return h.replace('decide entro la prossima settimana e te lo riporta nel resoconto.','decide entro la prossima settimana: trovi l\'esito nel riepilogo della settimana.')};
 const _migrate95=migrateState;
 migrateState=function(s){_migrate95(s);try{if(s===S&&S.phase==='game')fix95Stale()}catch(e){console.error(e)}};
 
