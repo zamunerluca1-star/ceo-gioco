@@ -9954,6 +9954,110 @@ gmPropose=function(c,type,...a){if(type==='hire'||type==='layoff'){if(!hc97Ok(c,
 const _capSend97=capSend;
 capSend=function(c,o,lost,u,why){if(!why){if(!hc97Ok(c,'cap'))return;hc97Mark(c,'cap')}return _capSend97(c,o,lost,u,why)};
 
+/* ===== v98: pannello «Da fare», colloqui trimestrali, CdA con voto e obiettivi negoziabili, concorrenti di settore, momenti chiave, indici meno facili ===== */
+/* --- 1. Da fare questa settimana: le decisioni ordinate per importanza --- */
+function imp98(m){const c=m.cid&&cById(m.cid),dl=m.deadline!=null?m.deadline-absW():9;let eur=0;try{eur=eur92((m.subj||'')+' '+(m.body||''))}catch(e){}
+  const R=Math.max(1,runRate()),money=eur>0?clamp(Math.log10(1+eur/R*1000)*12,0,40):0,kind={cda:40,yeareval:25,tq98:22,gmdir92:20,rivalx:15,capfix:12,neg:12,site:10}[m.kind]||0;
+  return money+kind+(dl<=0?45:dl===1?30:dl===2?15:0)+(c&&c.last?Math.log10(1+c.last.rev*4)*3:0)}
+vTodo=function(){const L=S.mail.filter(m=>m.status==='open'&&!m.hold&&!m.inMeet).map(m=>({m,s:imp98(m)})).sort((a,b)=>b.s-a.s);
+  const D=S.mail.find(m=>m.kind==='dig92'&&absW()-m.w<=1);
+  const dg=D?`<div class="row between" style="gap:8px;flex-wrap:nowrap;padding:6px 8px;border-radius:8px;background:var(--panel2,rgba(127,127,127,.08))"><span class="small"><b>📋 ${esc(D.subj)}</b><br><span class="muted">${D.read?'Già letto':'Da leggere'} · comunicazioni e decisioni prese dai DG</span></span><button class="btn sm" data-act="go98" data-v="${D.id}">Apri</button></div>`:'';
+  if(!L.length)return `<section class="card stack" style="gap:8px"><div class="row between" style="gap:10px"><b>Nessuna decisione in attesa</b><span class="small muted">Puoi passare alla settimana successiva.</span></div>${dg}</section>`;
+  const row=({m})=>{const c=cById(m.cid),dl=m.deadline!=null?m.deadline-absW():null;let eur=0;try{eur=eur92((m.subj||'')+' '+(m.body||''))}catch(e){}
+    return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small" style="min-width:0"><b>${esc(m.subj)}</b><br><span class="muted">${c?esc(c.name)+' · ':''}${eur>0?'in gioco circa '+fmt(eur)+' · ':''}${dl==null?'senza scadenza':dl<=0?'<span class="bad">scade questa settimana</span>':dl===1?'scade la prossima settimana':`scade tra ${dl} settimane`}</span></span><button class="btn sm" data-act="go98" data-v="${m.id}">Apri</button></div>`};
+  return `<section class="card stack" style="gap:8px"><div class="row between"><h3 style="margin:0">Da fare questa settimana</h3><span class="pill warn">${L.length} da decidere</span></div>
+   <p class="small muted">Le più importanti in alto: contano la scadenza, i soldi in gioco e il peso dell'azienda.</p>
+   ${L.slice(0,5).map(row).join('')}${dg}
+   ${L.length>5?`<button class="btn sm ghost" data-act="mfold" data-v="open">Vedi tutte le ${L.length}</button>`:''}</section>`};
+ACT.go98=function(d,el){UI.tab='posta';UI.msheet=false;ACT.msel({v:d.v},el)};
+/* --- 2. Colloqui trimestrali con i direttori --- */
+const TQ98_BAD=['il budget del reparto non basta per fare tutto','manca almeno una persona esperta nella squadra','le priorità cambiano troppo spesso','i fornitori ci rallentano','gli altri reparti non collaborano abbastanza','gli strumenti informatici sono vecchi'];
+const TQ98_GOOD=['la squadra è motivata','i nuovi processi funzionano','i clienti rispondono bene','abbiamo trovato le persone giuste'];
+const _mboAch98=mboAch;
+mboAch=function(c,k){const a=_mboAch98(c,k),it=c.mbo&&c.mbo.items&&c.mbo.items[k];return clamp(a+((it&&it.boost98)||0),0,1.3)};
+function tq98Send(){const rows=[],seen=new Set(),el=((absW()%52)+1)/52;
+  for(const c of S.companies){for(const k of [...DKEYS,"gm"]){const p=mboWho(c,k);if(!p||seen.has(p.id))continue;seen.add(p.id);
+    let a=0;try{a=mboAch(c,k)}catch(e){continue}const it=mboOf(c).items[k];if(!it)continue;const g=G97[it.g];rows.push({cid:c.id,k,pid:p.id,name:p.name,role:k==='gm'?'Direttore generale':DEPTS[k].n,goal:g?g.n:'',a,pace:a/Math.max(.1,el),
+      say:a>=el*.9?`Siamo in linea: ${pick(TQ98_GOOD)}.`:`Siamo indietro perché ${pick(TQ98_BAD)}.`,cost:Math.max(.05,(c.last.rev||0)*.002)})}}
+  if(!rows.length)return;rows.sort((x,y)=>x.pace-y.pace);const R=rows.length>8?[...rows.slice(0,5),...rows.slice(-3)]:rows;
+  sendMail({kind:'tq98',from:'Segreteria',role:'Ufficio del CEO',status:'open',deadline:absW()+3,rows:R,dec:{},subj:`Colloqui trimestrali con i direttori (${R.length})`,
+    body:`È il momento dei colloqui di fine trimestre. Ogni direttore le dice a che punto è con il suo obiettivo annuale e cosa gli serve. Per ognuno può sostenerlo, mettergli pressione o cambiare obiettivo.`})}
+function vTQ98(m){let h=mailHead(m);const el=((absW()%52)+1)/52;
+  h+=m.rows.map((r,i)=>{const c=cById(r.cid),d=m.dec[i];const st=r.a>=1?['Obiettivo raggiunto','good']:r.pace>=.9?['In linea','good']:r.pace>=.6?['Un po\' indietro','warn']:['In ritardo','bad'];
+    return `<section class="evalbox stack" style="gap:6px"><div class="row between" style="gap:8px"><span><b>${esc(r.name)}</b> <span class="small muted">${esc(r.role)}${c?' · '+esc(c.name):''}</span></span><span class="pill ${st[1]}">${st[0]} · ${pct(Math.min(1,r.a))}</span></div>
+     <p class="small">Obiettivo: <b>${esc(r.goal)}</b>. «${esc(r.say)}»</p>
+     ${d?`<p class="outcome small">${esc(d)}</p>`:m.status==='open'?`<div class="row" style="gap:6px"><button class="btn sm primary" data-act="tq98" data-m="${m.id}" data-i="${i}" data-v="sup">Lo sostengo (${fmt(r.cost)})</button><button class="btn sm" data-act="tq98" data-m="${m.id}" data-i="${i}" data-v="push">Gli metto pressione</button><button class="btn sm ghost" data-act="tq98" data-m="${m.id}" data-i="${i}" data-v="chg">Cambio obiettivo</button></div>`:''}</section>`}).join('');
+  if(m.status!=='open')h+=`<p class="outcome small">${esc(m.out||'Colloqui chiusi.')}</p>`;return h}
+ACT.tq98=function(d){const m=S.mail.find(z=>z.id===d.m);if(!m||m.status!=='open')return;const i=+d.i,r=m.rows[i],c=r&&cById(r.cid);if(!c)return;const p=mboWho(c,r.k);
+  if(!p||p.id!==r.pid){m.dec[i]='Non è più in questo ruolo.';save();render();return}const it=mboOf(c).items[r.k];
+  if(d.v==='chg'){UI.tab='persone';UI.ptab='org';UI.sel=c.id;UI.ctx=c.id;render();scrollTo(0,0);toast(`Scegli il nuovo obiettivo di ${p.name} nella tabella Obiettivi.`);return}
+  if(d.v==='sup'){inW(c.id,()=>spend(r.cost));p.morale=clamp(p.morale+6,0,100);it.boost98=Math.min(.25,(it.boost98||0)+.08);m.dec[i]=`Sostegno dato (${fmt(r.cost)}): ${p.name} è più motivato e recupera terreno.`}
+  else{const ok=p.morale>=55;p.morale=clamp(p.morale-6,0,100);it.boost98=Math.max(-.1,(it.boost98||0)+(ok?.05:-.03));m.dec[i]=ok?`${p.name} accetta la sfida e accelera, ma il morale cala.`:`${p.name} era già demotivato: la pressione peggiora le cose.`}
+  logDec(c,`Colloquio con ${p.name}: ${m.dec[i]}`);if(m.rows.every((x,j)=>m.dec[j]))m.status='done';save();render()};
+/* --- 3. CdA: voto sul CEO e obiettivi negoziabili --- */
+Object.assign(CDG,{ebg:{n:"Crescita dell'EBITDA del gruppo",get:()=>ebitdaA(),m:'g',t:[.05,.1,.18]},cashg:{n:'Crescita della cassa del gruppo',get:()=>cashTot(),m:'g',t:[.05,.12,.2]},
+  morg:{n:'Morale medio dei dipendenti',get:()=>S.companies.length?S.companies.reduce((a,c)=>a+c.morale,0)/S.companies.length:0,m:'d',t:[0,2,4]}});
+const SW98_IN=['ebg','cashg','morg'],SW98_OUT=['rev','mar','lev','rep'];
+const VOTE98={full:['Piena fiducia','good','Il consiglio vota all\'unanimità la piena fiducia e aggiunge un premio pari a metà del bonus. Reputazione +2.'],ok:['Fiducia confermata','good','Il consiglio conferma la fiducia.'],warn:['Richiamo formale','bad','Il consiglio vota un richiamo formale. Reputazione −2.']};
+const _cdaMeeting98=cdaMeeting;
+cdaMeeting=function(divY){const n0=S.mail.length;_cdaMeeting98(divY);try{const m=S.mail[0];if(!m||m.kind!=='cda'||S.mail.length===n0)return;const C=cdaOf(),sat=boardSat();
+  const v=m.rate>=.85&&sat>=55?'full':m.rate>=.5?'ok':'warn';C.warn98=v==='warn'?(C.warn98||0)+1:0;let extra=0;
+  if(v==='full'&&m.bonus>0){extra=m.bonus*.5;wAdd(groupW(),-extra);S.wealth=(S.wealth||0)+extra*.74;S.rep=clamp(S.rep+2,0,100)}if(v==='warn')S.rep=clamp(S.rep-2,0,100);
+  m.vote98={v,warn:C.warn98,extra};if(C.warn98>=3)m.sf98=true}catch(e){console.error(e)}};
+const _vMailBody98=vMailBody;
+vMailBody=function(m){let h=_vMailBody98(m);if(!m)return h;
+  if(m.kind==='tq98')return vTQ98(m);
+  if(m.kind==='cda'){const V=m.vote98;if(V){const T=VOTE98[V.v];let s=`<section class="stack" style="gap:6px"><h4>Il voto del consiglio sul CEO</h4><p><span class="pill ${T[1]}">${T[0]}</span></p><p class="small">${T[2]}${V.extra>0?` Premio aggiuntivo: ${fmt(V.extra)} lordi.`:''}</p>`;
+      if(V.v==='warn')s+=`<p class="small ${V.warn>=2?'bad':'warn'}">${V.warn>=3?'È il terzo richiamo di fila: un socio ha presentato una mozione di sfiducia.':V.warn===2?'È il secondo richiamo di fila: un terzo porterà a una mozione di sfiducia.':'Al terzo richiamo consecutivo il consiglio può sfiduciarti.'}</p>`;
+      if(m.sf98){s+=m.sfc98?`<p class="outcome small">${esc(m.sfc98)}</p>`:m.status==='open'?`<div class="stack" style="gap:6px"><button class="opt" data-act="sf98" data-m="${m.id}" data-v="plan"><b>Accetta un piano di rilancio</b><span>Ti riduci il compenso (−5% del patrimonio), il consiglio si calma e la mozione è ritirata</span></button><button class="opt" data-act="sf98" data-m="${m.id}" data-v="vote"><b>Vai al voto</b><span>Se vinci, i richiami si azzerano; se perdi, penale del 15% del patrimonio e reputazione −6</span></button></div>`:''}
+      s+='</section>';h=h.replace('<section class="stack" style="gap:6px"><h4>2.',s+'<section class="stack" style="gap:6px"><h4>2.')}
+    const sw=m.swap98||'';const opts=SW98_OUT.flatMap(o=>SW98_IN.map(i=>[`${o}>${i}`,`Sostituisci «${CDG[o].n}» con «${CDG[i].n}»`]));
+    const neg=`<section class="stack" style="gap:6px"><h4>5. Negozia un obiettivo</h4><p class="small muted">Puoi chiedere di cambiare uno dei quattro obiettivi base con un altro. Il consiglio accetta, ma è un po' meno soddisfatto.</p>
+      ${m.status==='open'?`<select data-chg="cdasw98" data-m="${m.id}" aria-label="Obiettivo da negoziare" style="max-width:100%"><option value="">Nessuna modifica</option>${opts.map(([v,l])=>`<option value="${v}"${v===sw?' selected':''}>${esc(l)}</option>`).join('')}</select>`:sw?`<p class="small">Negoziato: ${esc(CDG[sw.split('>')[0]].n)} → ${esc(CDG[sw.split('>')[1]].n)}.</p>`:'<p class="small muted">Nessuna modifica chiesta.</p>'}</section>`;
+    const at=h.indexOf('<div class="row"><button class="btn primary" data-act="cdaclose"');h=at>=0?h.slice(0,at)+neg+h.slice(at):h.replace(/(<p class="outcome small">[^<]*<\/p>)$/,neg+'$1')}
+  return h};
+document.addEventListener('change',e=>{const el=e.target&&e.target.closest&&e.target.closest('[data-chg="cdasw98"]');if(!el)return;const m=S.mail.find(z=>z.id===el.dataset.m);if(m&&m.status==='open'){m.swap98=el.value||null;save()}});
+ACT.sf98=function(d){const m=S.mail.find(z=>z.id===d.m);if(!m||!m.sf98||m.sfc98||m.status!=='open')return;const B=boardOf(),C=cdaOf();
+  if(d.v==='plan'){const x=(S.wealth||0)*.05;S.wealth=(S.wealth||0)-x;B.m.forEach(b=>b.sat=clamp(b.sat+8,0,100));C.warn98=2;m.sfc98=`Piano di rilancio accettato: rinunci a ${fmt(x)} e la mozione è ritirata. Resti sotto osservazione.`}
+  else{const p=clamp(boardSat()/100+.2,.2,.8);if(Math.random()<p){C.warn98=0;B.m.forEach(b=>b.sat=clamp(b.sat+10,0,100));m.sfc98='Il voto ti dà ragione: la mozione è respinta e i richiami si azzerano.'}
+    else{const x=(S.wealth||0)*.15;S.wealth=(S.wealth||0)-x;S.rep=clamp(S.rep-6,0,100);B.m.forEach(b=>b.sat=45);C.warn98=2;m.sfc98=`Perdi il voto: resti in carica solo grazie al presidente, ma paghi una penale di ${fmt(x)} e la tua reputazione cala.`}}
+  logDec(null,m.sfc98);save();render()};
+const _cdaclose98=ACT.cdaclose;
+ACT.cdaclose=function(d,el){const m=S.mail.find(z=>z.id===d.m);if(m&&m.sf98&&!m.sfc98){toast('Prima decidi come rispondere alla mozione di sfiducia.');return}return _cdaclose98(d,el)};
+const _cdaClose98=cdaClose;
+cdaClose=function(m,auto){if(auto&&m.sf98&&!m.sfc98){m.sfc98='Nessuna risposta alla mozione: il consiglio impone un piano di rilancio.';const C=cdaOf();C.warn98=2;S.wealth=(S.wealth||0)*.95}
+  const r=_cdaClose98(m,auto);try{const sw=m.swap98;if(sw){const [o,i]=sw.split('>'),G=cdaOf().goals;if(G&&CDG[i]){const x=G.list.find(g=>g.k===o);if(x&&!G.list.some(g=>g.k===i)){x.k=i;x.base=CDG[i].get();boardOf().m.forEach(b=>b.sat=clamp(b.sat-2,0,100));m.out+=` Obiettivo negoziato: «${CDG[i].n}» al posto di «${CDG[o].n}».`}}}}catch(e){console.error(e)}return r};
+/* --- 4. Concorrenti con un nome in ogni settore --- */
+function secRiv98(sec){S.srv98=S.srv98||{};let R=S.srv98[sec];const mine=S.companies.filter(c=>c.sector===sec).reduce((a,c)=>a+c.last.rev*4,0);
+  const alive=R&&R.ids.every(id=>S.ai.some(a=>a.id===id));if(!R||!alive||yearOf()!==R.y){const L=S.ai.filter(a=>a.sectors&&a.sectors.includes(sec)&&!(sec===mainSector()&&a.id===S.rivalId)).sort((a,b)=>Math.abs(Math.log((a.rev||1)/Math.max(1,mine)))-Math.abs(Math.log((b.rev||1)/Math.max(1,mine))));
+    R=S.srv98[sec]={ids:L.slice(0,2).map(a=>a.id),y:yearOf(),last:R&&R.last||null}}return R}
+function riv98Quarter(){const secs=[...new Set(S.companies.map(c=>c.sector))];for(const sec of secs){const R=secRiv98(sec),ids=R.ids.filter(id=>S.ai.some(a=>a.id===id));if(!ids.length||Math.random()>.6)continue;
+  const r=S.ai.find(a=>a.id===pick(ids)),cs=S.companies.filter(c=>c.sector===sec);if(!r||!cs.length)continue;const mv=pick(RIVAL_MOVES),def=Math.max(...cs.map(c=>attract(c)*100)),str=aiStrength(r),hit=Math.random()<clamp(.5+(str-def)/60,.1,.85);
+  const res=mv.a(cs,hit,r);cs.forEach(norm);R.last={w:absW(),txt:`${r.name} ${mv.t}. ${res}`,hit};
+  sendMail({kind:'info',...senderFor(cs[0],'sales'),cid:cs[0].id,subj:`Mossa di ${r.name}`,body:`${r.name}, concorrente nel settore ${SECTORS[sec].name.toLowerCase()}, ${mv.t}.\n\n${res}`})}}
+function vComp98(){const secs=[...new Set(S.companies.map(c=>c.sector))];const rows=[];
+  for(const sec of secs){const R=secRiv98(sec),L=R.ids.map(id=>S.ai.find(a=>a.id===id)).filter(Boolean);const me=S.companies.filter(c=>c.sector===sec);if(!L.length)continue;
+    rows.push(`<div class="stack" style="gap:4px"><span class="small"><b>${esc(SECTORS[sec].name)}</b> <span class="muted">· tu: ${esc(me.map(c=>c.name).join(', '))}, ${fmt(me.reduce((a,c)=>a+c.last.rev*4,0))}</span></span>
+      ${L.map(a=>`<div class="row between small" style="gap:8px"><span>${esc(a.name)} <span class="muted">· ${esc(a.country||'')}</span></span><span class="muted">${fmt(a.rev)} · forza ${Math.round(aiStrength(a))}</span></div>`).join('')}
+      ${R.last?`<span class="small ${R.last.hit?'bad':'muted'}">Ultima mossa (${shortDate(R.last.w)}): ${esc(R.last.txt)}</span>`:'<span class="small muted">Nessuna mossa recente.</span>'}</div>`)}
+  if(!rows.length)return '';return `<section class="card stack" style="gap:10px"><div class="row between"><h3 style="margin:0">Concorrenti nei tuoi settori</h3><button class="btn sm ghost" data-act="tab" data-v="carriera">Grafici dell'andamento</button></div><p class="small muted">I due concorrenti più vicini a te per dimensione in ogni settore. Ogni trimestre possono fare una mossa: più sono forti rispetto alla tua attrattività, più fa male.</p>${rows.join('')}</section>`}
+const _vGroup98=vGroup;
+vGroup=function(){let h=_vGroup98();try{h+=vComp98()}catch(e){console.error(e)}return h};
+/* --- 5. Momenti chiave sotto i grafici --- */
+const KM98=/^(Acquisit|Ceduta|Venduta|Quotazione|Nuovo stabilimento|Nuova sede|Aperta|Aperto|Investimento|Fusione|Obbligazioni|Prestito)/i;
+const _logDec98=logDec;
+logDec=function(c,txt){_logDec98(c,txt);try{if(KM98.test(String(txt||''))){S.km98=S.km98||[];S.km98.unshift({w:absW(),cid:c?c.id:null,txt:String(txt).slice(0,140)});S.km98=S.km98.slice(0,60)}}catch(e){}};
+const _vDash98=vDash;
+vDash=function(){const h=_vDash98();if(!S.km98){S.km98=acqLog65().map(a=>({w:a.w,cid:null,txt:a.txt}))}const sel=UI.dash||'grp',L=S.km98.filter(k=>sel==='grp'||!k.cid||k.cid===sel).slice(0,12);
+  const km=`<div class="stack" style="gap:4px"><h4 style="margin:8px 0 0">Momenti chiave</h4>${L.length?L.map(k=>`<div class="row small" style="gap:8px;flex-wrap:nowrap"><span class="muted" style="min-width:86px">T${Math.floor((k.w%52)/13)+1} ${2027+yearOf(k.w)}</span><span>${esc(k.txt)}</span></div>`).join(''):'<p class="small muted">Le grandi decisioni (acquisizioni, investimenti, cessioni) compariranno qui, con il trimestre: così puoi confrontarle con i grafici.</p>'}</div>`;
+  return h.replace(/<\/section>\s*$/,km+'</section>')};
+/* --- 6. Indici: tenerli al massimo richiede impegno --- */
+function idx98Week(){for(const c of S.companies){for(const k of ['quality','brand','eff'])if(c[k]>85)c[k]-=(c[k]-85)*.03;if(c.morale>85)c.morale-=(c.morale-85)*.02}}
+const _nextWeek98=nextWeek;
+nextWeek=function(){const q0=Math.floor(absW()/13),r=_nextWeek98();try{idx98Week();
+  if(Math.floor(absW()/13)!==q0){tq98Send();riv98Quarter()}
+  for(const m of S.mail)if(m.kind==='tq98'&&m.status==='open'&&absW()>m.deadline){m.status='done';m.out='Colloqui chiusi: per chi non hai deciso nulla, tutto resta com\'era.'}}catch(e){console.error(e)}save();return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
