@@ -9823,7 +9823,10 @@ function vAdv92(){const T=adv92Topics(),v=UI.adv92||T[0][0];
    <section class="evalbox stack" style="gap:6px">${adv92Say(v)||'<p class="small muted">Scegli un argomento.</p>'}</section></div></div>`}
 ACT.adv92=function(d){if(d.v)UI.adv92=d.v;else if(!UI.adv92)UI.adv92='cash';UI.modal='adv92';render()};
 const _msel92=ACT.msel;
-ACT.msel=function(d,el){if(UI.modal==='adv92'){UI.modal=null;UI.tab='posta'}return _msel92(d,el)};
+ACT.msel=function(d,el){if(UI.modal==='adv92'){UI.modal=null;UI.tab='posta'}
+  /* se la mail non è nella cartella aperta (per esempio è in archivio perché raccolta nel riepilogo), passa a «Tutta la posta» */
+  try{const m=S.mail.find(x=>x.id===d.v),F=UI.mfold||'in';if(m&&!mInF(m,F))UI.mfold=mInF(m,"all")?"all":F}catch(e){}
+  return _msel92(d,el)};
 const _vModal92=vModal;
 vModal=function(){return UI.modal==='adv92'?vAdv92():_vModal92()};
 
