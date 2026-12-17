@@ -9814,26 +9814,41 @@ const _vModal92=vModal;
 vModal=function(){return UI.modal==='adv92'?vAdv92():_vModal92()};
 
 /* ===== v93: richiamare un ex direttore. Il CEO sceglie dalla pagina Persone chi far rientrare; chi occupa il posto esce ===== */
-function exDirs93(c){return Object.entries(S.alumni||{}).filter(([n,a])=>a&&a.p&&a.cid===c.id&&a.lv==='dir'&&a.k&&c.depts[a.k]&&a.left>=absW()-104).sort((x,y)=>y[1].left-x[1].left).slice(0,8)}
-function exDirBack93(c,name,why){const a=S.alumni[name];if(!a||!a.p)return null;const k=a.k,d=c.depts[k],cur=d.dir;
+function exDirs93(c){const live=new Set(S.companies.flatMap(x=>DKEYS.map(k=>x.depts[k].dir&&x.depts[k].dir.id)).filter(Boolean));
+  return Object.entries(S.alumni||{}).filter(([n,a])=>a&&a.p&&!live.has(a.p.id)&&a.lv==='dir'&&a.k&&DEPTS[a.k]&&a.left>=absW()-104&&(c?(a.cid===c.id||isGroupMode(a.k)):isGroupMode(a.k))).sort((x,y)=>y[1].left-x[1].left).slice(0,8)}
+/* funzione di gruppo: il direttore rientra come direttore di gruppo in tutte le aziende */
+function exDirBackG94(name,why){const a=S.alumni[name];if(!a||!a.p)return null;const k=a.k,H=S.holding;H.dirs=H.dirs||{};const cur=H.dirs[k]||S.companies.map(c=>c.depts[k].dir).find(Boolean)||null;
+  const p=a.p,role=DEPTS[k].role;if(cur&&cur.id!==p.id)S.alumni[cur.name]={p:JSON.parse(JSON.stringify(cur)),k,lv:'dir',title:cur.title||role,cid:a.cid,left:absW(),why:why||'sostituito su decisione del CEO'};
+  Object.assign(p,{quitting:null,low:0,morale:Math.max(p.morale||0,62),since:absW(),lv:'dir',grp:true,title:`${role} di gruppo`});H.dirs[k]=p;delete S.alumni[name];
+  for(const c of S.companies){const d=c.depts[k];if(!d.dir)d.size=d.size+1;d.dir=p;if(d.succ&&cur&&d.succ===cur.id)d.succ=null;d.size=Math.max(named(d),d.size);syncEmp(c);try{c.last=compute(c)}catch(e){console.error(e)}}
+  const r=role.charAt(0).toLowerCase()+role.slice(1)+' di gruppo';logDec(null,`Rientra ${p.name} come ${r}${cur&&cur.id!==p.id?` al posto di ${cur.name}`:''}.`);return {p,cur:cur&&cur.id!==p.id?cur:null,role:r}}
+function exDirBack93(c,name,why){const a=S.alumni[name];if(!a||!a.p)return null;if(isGroupMode(a.k))return exDirBackG94(name,why);const k=a.k,d=c.depts[k],cur=d.dir;
   if(cur){S.alumni[cur.name]={p:JSON.parse(JSON.stringify(cur)),k,lv:'dir',title:DEPTS[k].role,cid:c.id,left:absW(),why:why||'sostituito su decisione del CEO'}}else d.size=d.size+1;
   const p=a.p;Object.assign(p,{quitting:null,low:0,morale:Math.max(p.morale||0,62),since:absW(),lv:'dir',title:DEPTS[k].role});d.dir=p;delete S.alumni[name];d.size=Math.max(named(d),d.size);syncEmp(c);c.last=compute(c);
   const role=DEPTS[k].role.charAt(0).toLowerCase()+DEPTS[k].role.slice(1);logDec(c,`Rientra ${p.name} come ${role}${cur?` al posto di ${cur.name}`:''}.`);return {p,cur,role}}
-function vExDir93(c){const L=exDirs93(c);if(!L.length)return '';
-  return `<section class="card stack" style="gap:8px"><h3 style="margin:0">Ex direttori</h3><p class="small muted">Puoi richiamare un direttore che ha lasciato ${esc(c.name)} negli ultimi due anni. Torna al suo posto con il morale ristabilito; se il posto è occupato, chi c'è adesso lascia l'azienda.</p>
-   ${L.map(([n,a])=>{const cur=c.depts[a.k].dir;return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(n)}</b> · ${esc(DEPTS[a.k].role)} · uscito il ${shortDate(a.left)}${a.why?` (${esc(a.why)})`:''}<br><span class="muted">${cur?`Oggi al suo posto: ${esc(cur.name)}`:'Posto vacante'}</span></span><button class="btn sm" data-act="exdir93" data-c="${c.id}" data-n="${esc(n)}">Richiama</button></div>`}).join('')}</section>`}
+function vExDir93(c){const L=exDirs93(c);if(!L.length)return '';const H=S.holding,curOf=k=>isGroupMode(k)?(H&&H.dirs&&H.dirs[k])||null:c&&c.depts[k].dir,c0=c||S.companies[0];
+  return `<section class="card stack" style="gap:8px"><h3 style="margin:0">Ex direttori</h3><p class="small muted">Puoi richiamare un direttore che ha lasciato ${c?esc(c.name):'il gruppo'} negli ultimi due anni. Torna al suo posto con il morale ristabilito (se la funzione è di gruppo, come direttore di gruppo per tutte le aziende); chi occupa oggi il posto lascia l'incarico.</p>
+   ${L.map(([n,a])=>{const cur=curOf(a.k);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(n)}</b> · ${esc(DEPTS[a.k].role)}${isGroupMode(a.k)?' di gruppo':''} · uscito il ${shortDate(a.left)}${a.why?` (${esc(a.why)})`:''}<br><span class="muted">${cur?`Oggi al suo posto: ${esc(cur.name)}`:'Posto vacante'}</span></span><button class="btn sm" data-act="exdir93" data-c="${c0.id}" data-n="${esc(n)}">Richiama</button></div>`}).join('')}</section>`}
 const _vPeople93=vPeople;
 vPeople=function(){const h=_vPeople93(),c=selComp();if(!c||UI.ptab&&UI.ptab!=='org')return h;return h+vExDir93(c)};
-ACT.exdir93=function(d){const c=cById(d.c);if(!c)return;const r=exDirBack93(c,d.n);if(!r)return;toast(`${r.p.name} è di nuovo ${r.role}${r.cur?`: ${r.cur.name} lascia l'azienda`:''}.`);save();render()};
-/* secondo tentativo automatico: HR e R&S dimissionari negli ultimi 6 mesi e sostituiti dopo la loro uscita, chiunque abbia fatto la sostituzione */
-function fix93Dirs(){if(!S||!S.companies||S.fix93d)return;S.fix93d=absW();const back=[];
-  for(const c of S.companies)for(const k of ['hr','rd']){const d=c.depts&&c.depts[k];if(!d)continue;const cur=d.dir;
-    const al=Object.entries(S.alumni||{}).filter(([n,a])=>a&&a.p&&a.cid===c.id&&a.k===k&&a.lv==='dir'&&a.left>=absW()-26&&!/sostituito/.test(a.why||'')).sort((x,y)=>y[1].left-x[1].left)[0];if(!al)continue;
-    if(cur&&(cur.since??-1)<al[1].left-1)continue;const r=exDirBack93(c,al[0],'sostituito: rientra il direttore precedente');if(r)back.push({c,...r})}
-  if(back.length)sendMail({kind:'info',...hrSender(back[0].c),cid:back[0].c.id,keep92:true,subj:back.length>1?'Rientrano i direttori dimissionari':`Rientra ${back[0].p.name}`,
-    body:`Come hai chiesto, ${back.map(b=>`${b.p.name} torna ${b.role} di ${b.c.name}${b.cur?` (esce ${b.cur.name})`:''}`).join('; ')}. Se vuoi richiamare altri ex direttori, li trovi in fondo alla pagina Persone, nella sezione «Ex direttori».`})}
+const _vGroupPeople94=vGroupPeople;
+vGroupPeople=function(){return _vGroupPeople94()+(S.holding?vExDir93(null):'')};
+ACT.exdir93=function(d){const c=cById(d.c);if(!c)return;const r=exDirBack93(c,d.n);if(!r)return;toast(`${r.p.name} è di nuovo ${r.role}${r.cur?`: ${r.cur.name} lascia l'incarico`:''}.`);save();render()};
+/* rientro automatico (terzo tentativo, anche per le funzioni di gruppo): HR e R&S dimissionari negli ultimi 6 mesi e sostituiti dopo la loro uscita */
+function fix94Dirs(){if(!S||!S.companies||S.fix94d)return;S.fix94d=absW();const back=[],H=S.holding;
+  for(const k of ['hr','rd']){const grp=isGroupMode(k);
+    for(const c of grp?[null]:S.companies){const cur=grp?(H.dirs&&H.dirs[k])||null:c.depts[k].dir;
+      const al=Object.entries(S.alumni||{}).filter(([n,a])=>a&&a.p&&(grp||a.cid===c.id)&&a.k===k&&a.lv==='dir'&&a.left>=absW()-26&&!/sostituito/.test(a.why||'')&&!(cur&&cur.id===a.p.id)).sort((x,y)=>y[1].left-x[1].left)[0];if(!al)continue;
+      if(cur&&(cur.since??-1)<al[1].left-1)continue;const r=exDirBack93(c||S.companies[0],al[0],'sostituito: rientra il direttore precedente');if(r)back.push({c,...r})}}
+  if(back.length)sendMail({kind:'info',...hrSender(back[0].c||S.companies[0]),keep92:true,subj:back.length>1?'Rientrano i direttori dimissionari':`Rientra ${back[0].p.name}`,
+    body:`Come hai chiesto, ${back.map(b=>`${b.p.name} torna ${b.role}${b.c?` di ${b.c.name}`:''}${b.cur?` (esce ${b.cur.name})`:''}`).join('; ')}. Se vuoi richiamare altri ex direttori, li trovi nella pagina Persone, sezione «Ex direttori».`})}
+/* stabilimenti con un codice non più valido: non devono bloccare i calcoli (e quindi il gioco) */
+const _siteCap94=siteCap;
+siteCap=function(s){if(!s||!SITE_BY[s.sid])return 0;try{return _siteCap94(s)}catch(e){return 0}};
+const _siteMul94=siteMul;
+siteMul=function(c){const all=c&&c.sites;if(!all||all.every(s=>s&&SITE_BY[s.sid]))return _siteMul94(c);c.sites=all.filter(s=>s&&SITE_BY[s.sid]);try{return _siteMul94(c)}finally{c.sites=all}};
 const _migrate93=migrateState;
-migrateState=function(s){_migrate93(s);try{if(s===S&&S.phase==='game')fix93Dirs()}catch(e){console.error(e)}};
+migrateState=function(s){_migrate93(s);try{if(s===S&&S.phase==='game')fix94Dirs()}catch(e){console.error(e)}};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
