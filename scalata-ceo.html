@@ -9850,6 +9850,15 @@ siteMul=function(c){const all=c&&c.sites;if(!all||all.every(s=>s&&SITE_BY[s.sid]
 const _migrate93=migrateState;
 migrateState=function(s){_migrate93(s);try{if(s===S&&S.phase==='game')fix94Dirs()}catch(e){console.error(e)}};
 
+/* ===== v95: approvando una proposta non compare più «la situazione è cambiata, la proposta non serve più»: si esegue sempre
+   (se manca davvero lo stabilimento o il fornitore, lo dice l'esito). Le proposte già chiuse così si possono riaprire. ===== */
+const _pr72ok95=ACT.pr72ok;
+ACT.pr72ok=function(d,el){const m=S.mail.find(x=>x.id===d.v),D=m&&PR72[m.pk];if(!D)return _pr72ok95(d,el);const oc=D.cond,os=pr72Still;
+  D.cond=()=>m.par||{};pr72Still=()=>true;try{return _pr72ok95(d,el)}finally{D.cond=oc;pr72Still=os}};
+function fix95Stale(){if(!S||!S.mail||S.fix95)return;S.fix95=absW();for(const m of S.mail)if(m.kind==='pr72'&&m.status==='done'&&/la proposta non serve più/.test(m.res||'')&&m.w>=absW()-8){m.status='open';m.res=null;m.deadline=Math.max(m.deadline||0,absW()+2);m.read=false}}
+const _migrate95=migrateState;
+migrateState=function(s){_migrate95(s);try{if(s===S&&S.phase==='game')fix95Stale()}catch(e){console.error(e)}};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
