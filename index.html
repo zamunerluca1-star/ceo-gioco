@@ -6209,7 +6209,7 @@ ACT.plantact=function(d,el){const r=_plantact36(d,el),c=selComp(),p=c&&plantOf(c
 const GD_LIM=[.02,.05,.1,.15,.2];
 const gmRevY=c=>Math.max(0,((c.last&&c.last.rev)||0)*4);
 const gmLimF=c=>c.gmLimF??.1;
-const gmLim=c=>Math.max(.05,gmRevY(c)*gmLimF(c));
+const gmLim=c=>gmLimX92(c,Math.max(.05,gmRevY(c)*gmLimF(c)));
 function gmDid(c,t){c.gmDone=c.gmDone||[];c.gmDone.push({w:absW(),t});logDec(c,`Il DG ha deciso: ${t}`)}
 const gmFree=c=>c.gm&&c.auto;
 const _gmPropose36=gmPropose;
@@ -9641,6 +9641,189 @@ function g91Month(){for(const c of S.companies){if(!c.last)continue;const r=gmRe
     for(const it of ks){if(made>=n)break;try{if(pr72Make(c,'g91_'+it.id))made++}catch(e){console.error(e)}}}}
 const _nextWeek91=nextWeek;
 nextWeek=function(){const w0=absW(),r=_nextWeek91();try{if(monthOf(absW())!==monthOf(w0))g91Month()}catch(e){console.error(e)}return r};
+
+/* ===== v92-1: il direttore generale spende molto meno: ogni mese ha un budget legato a ricavi, cassa e margini, e al massimo 2 decisioni di spesa ===== */
+const GM92_N=2;
+const gm92K=()=>yearOf()*12+monthOf(absW());
+function gm92(c){if(!c.gm92||c.gm92.k!==gm92K())c.gm92={k:gm92K(),n:0,amt:0};return c.gm92}
+function gmEnv92(c){const r=gmRevY(c),cash=Math.max(0,wGet(c.id)),eb=Math.max(0,(c.last&&c.last.ebitda)||0);return Math.min(r*.003,cash*.05,eb*.15)}
+function gmLimX92(c,base){try{if(!c||!c.gm||!S||!S.companies)return base;const g=gm92(c);if(g.n>=GM92_N)return 0;return Math.max(0,Math.min(base,gmEnv92(c)-g.amt))}catch(e){return base}}
+function eur92(t){const m=String(t||'').match(/€ ([\d.]+(?:,\d+)?) (mila|mln|mld)/);if(!m)return 0;const v=parseFloat(m[1].replace(/\./g,'').replace(',','.'));return m[2]==='mila'?v/1000:m[2]==='mld'?v*1000:v}
+const _gmDid92=gmDid;
+gmDid=function(c,t){const a=eur92(t);if(a>0&&c&&c.gm){const g=gm92(c);g.n++;g.amt+=a}return _gmDid92(c,t)};
+const _vGDModal92=vGDModal;
+vGDModal=function(){let h=_vGDModal92();const c=cById(UI.gdc);if(!c||!c.gm)return h;const g=gm92(c),env=gmEnv92(c);
+  const note=`<p class="small">Budget del mese per le decisioni di spesa: <b>${fmt(env)}</b> (lo 0,3% dei ricavi annui, ma mai più del 5% della cassa dell'azienda né del 15% del margine del trimestre). Usati ${fmt(Math.min(env,g.amt))} in ${g.n} ${g.n===1?'decisione':'decisioni'} su ${GM92_N}. Oltre, la decisione passa a te.</p>`;
+  h=h.replace(/Con «Anche i direttori» copre da solo i posti da direttore vacanti\./,'Nomine, uscite e sostituzioni dei direttori richiedono sempre il tuo consenso: quando un posto è vacante ti propone lui un candidato.');
+  const k='<section class="evalbox stack" style="gap:8px"><h4>Carta bianca e limite di spesa</h4>',i=h.indexOf(k);return i<0?h:h.slice(0,i+k.length)+note+h.slice(i+k.length)};
+
+/* ===== v92-2: i direttori si nominano e si sostituiscono solo con il consenso del CEO ===== */
+try{const i=GHL74.findIndex(x=>x[0]==='dir');if(i>=0)GHL74.splice(i,1)}catch(e){}
+const _gdhire92=ACT.gdhire74;
+ACT.gdhire74=function(d){if(d.v==='dir')d={...d,v:'mgr'};return _gdhire92(d)};
+function gmDirProp92(c){if(!gmFree(c)||S.mail.some(m=>m.kind==='gmdir92'&&m.status==='open'&&m.cid===c.id))return;c.gmDir92=c.gmDir92||{};
+  for(const k of DKEYS){const d=c.depts[k];if(d.dir||(c.gmDir92[k]||0)>absW())continue;if(S.negs&&S.negs.some(n=>n.cid===c.id&&n.k===k&&!['closed','done','failed'].includes(n.status)))continue;
+    c.gmDir92[k]=absW()+6;const g=c.gm,p=newPerson('dir',k,clamp(35+g.skill*.45+rnd(-8,8),30,85),c.last.rev*4),role=DEPTS[k].role.charAt(0).toLowerCase()+DEPTS[k].role.slice(1);
+    sendMail({kind:'gmdir92',from:g.name,role:`Direttore generale, ${c.name}`,cid:c.id,status:'open',deadline:absW()+3,k,cand:p,subj:`Proposta: ${p.name} come ${role}`,
+      body:`Il posto di ${role} è vacante. Ho fatto la selezione e ti propongo ${p.name}, ${p.age} anni: competenza stimata ${Math.round(p.skill+rnd(-5,5))}/100, stipendio ${fmtSal(p.salary)} l'anno. Sulle nomine dei direttori decidi tu: se approvi lo assumo subito, altrimenti continuo a cercare.`});return}}
+const _vMailBody92=vMailBody;
+vMailBody=function(m){
+  if(m&&m.kind==='gmdir92'){let h=mailHead(m)+`<p>${esc(m.body)}</p>`;
+    if(m.status==='open')h+=`<div class="row" style="gap:8px"><button class="btn primary sm" data-act="gmdir92" data-v="${m.id}" data-o="1">Approvo, assumilo</button><button class="btn sm ghost" data-act="gmdir92" data-v="${m.id}" data-o="0">No, cerca ancora</button></div><p class="small muted">Scade il ${shortDate(m.deadline)}.</p>`;
+    else if(m.out)h+=`<p class="small"><b>${esc(m.out)}</b></p>`;return h}
+  if(m&&m.kind==='dig92'){const L=(m.items||[]).map(id=>S.mail.find(x=>x.id===id)).filter(Boolean);
+    return mailHead(m)+`<p class="small muted">Per non riempirti la casella, le comunicazioni che non chiedono decisioni sono raccolte qui (le trovi anche in archivio).</p><div class="stack" style="gap:6px">${L.map(x=>{const c=x.cid&&cById(x.cid);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${c?`<b>${esc(c.name)}</b> · `:''}${esc(x.subj||'')}<br><span class="muted">${esc(x.from||'')}</span></span><button class="btn sm" data-act="msel" data-v="${x.id}">Apri</button></div>`}).join('')||'<p class="small muted">Nessuna comunicazione.</p>'}</div>`}
+  return _vMailBody92(m)};
+ACT.gmdir92=function(d){const m=S.mail.find(x=>x.id===d.v),c=m&&cById(m.cid);if(!m||!c||m.status!=='open')return;const D=c.depts[m.k],p=m.cand,role=DEPTS[m.k].role.charAt(0).toLowerCase()+DEPTS[m.k].role.slice(1);
+  if(d.o==='1'){if(D.dir){m.status='done';m.out='Il posto nel frattempo è stato coperto.';save();render();return}p.since=absW();D.dir=p;D.size=Math.max(named(D),D.size+1);syncEmp(c);c.last=compute(c);m.status='done';m.out=`Approvato: ${p.name} è il nuovo ${role}.`;logDec(c,`${p.name} nominato ${role} su proposta del direttore generale.`)}
+  else{m.status='done';m.out='Proposta respinta: il direttore generale continua la ricerca.';c.gmDir92=c.gmDir92||{};c.gmDir92[m.k]=absW()+4}
+  m.read=true;save();render()};
+/* rientro dei direttori HR e R&S dimissionari che il direttore generale aveva sostituito senza il consenso del CEO */
+function fix92Dirs(){if(!S||!S.companies||S.fix92d)return;S.fix92d=absW();const back=[];
+  for(const c of S.companies)for(const k of ['hr','rd']){const d=c.depts&&c.depts[k];if(!d)continue;const cur=d.dir;
+    const al=Object.entries(S.alumni||{}).filter(([n,a])=>a&&a.p&&a.cid===c.id&&a.k===k&&a.lv==='dir'&&a.left>=absW()-104).sort((x,y)=>y[1].left-x[1].left)[0];if(!al)continue;
+    if(cur&&!((c.gmDone||[]).some(x=>(x.t||'').startsWith(`assunzione di ${cur.name} come`))&&(cur.since??0)>=al[1].left-1))continue;
+    if(cur){S.alumni[cur.name]={p:JSON.parse(JSON.stringify(cur)),k,lv:'dir',title:DEPTS[k].role,cid:c.id,left:absW(),why:'sostituito: rientra il direttore precedente'}}else d.size=d.size+1;
+    const p=al[1].p;Object.assign(p,{quitting:null,low:0,morale:Math.max(p.morale||0,62),since:absW()});d.dir=p;delete S.alumni[al[0]];d.size=Math.max(named(d),d.size);syncEmp(c);c.last=compute(c);
+    back.push({c,k,p,cur});logDec(c,`Rientra ${p.name} come ${DEPTS[k].role.charAt(0).toLowerCase()+DEPTS[k].role.slice(1)}${cur?` al posto di ${cur.name}`:''}.`)}
+  if(back.length)sendMail({kind:'info',...hrSender(back[0].c),cid:back[0].c.id,keep92:true,subj:back.length>1?'Rientrano i direttori dimissionari':`Rientra ${back[0].p.name}`,
+    body:`Come hai chiesto, ${back.map(b=>`${b.p.name} torna ${DEPTS[b.k].role.charAt(0).toLowerCase()+DEPTS[b.k].role.slice(1)} di ${b.c.name}${b.cur?` (esce ${b.cur.name}, che il direttore generale aveva assunto senza il tuo consenso)`:''}`).join('; ')}. D'ora in poi le nomine dei direttori passano sempre da te.`})}
+
+/* ===== v92-3: meno email: le comunicazioni senza decisioni oltre le prime 5 della settimana (e tutti gli avvisi delle aziende guidate dal DG) finiscono in un riepilogo ===== */
+const DIG92_FREE=4,DIG92_K=['info','brrep','revrep84','pr85','pubinv','scda78','tempend'];
+/* nelle aziende guidate dal DG, le proposte di routine (filiali, recensioni) le chiude lui: approva se rientrano nel budget del mese, altrimenti rimanda */
+function gmRoutine92(){for(const m of S.mail){if(m.status!=='open')continue;const c=m.cid&&cById(m.cid);if(!c||!gmFree(c))continue;const base=Math.max(.05,gmRevY(c)*gmLimF(c));
+  try{if(m.kind==='brrep'&&m.rep&&m.rep.prop){const cost=m.rep.prop.cost||0;if(cost>base)continue;const nm=(REG[m.rep.r]||{}).name||'';
+      if(cost<=gmLim(c)&&wGet(c.id)>cost){ACT.brrepok({v:m.id});if(m.status!=='open')gmDid(c,`approvata la proposta della filiale ${nm}${cost?` (${fmt(cost)})`:''}`)}
+      else{ACT.brrepno({v:m.id});m.rep.res=`Rimandata dal direttore generale ${c.gm.name}: budget del mese già impegnato.`}}
+    else if(m.kind==='revrep84'&&m.rr){const cost=m.rr.camp||0;if(cost>base)continue;
+      if(cost<=gmLim(c)&&wGet(c.id)>cost){ACT.rr84ok({v:m.id});if(m.status!=='open')gmDid(c,`campagna sulle recensioni${cost?` (${fmt(cost)})`:''}`)}
+      else{ACT.rr84no({v:m.id});m.res=`Rimandata dal direttore generale ${c.gm.name}: budget del mese già impegnato.`}}}catch(e){console.error(e)}}}
+function dig92Week(ids0){try{gmRoutine92()}catch(e){console.error(e)}const nw=S.mail.filter(m=>!ids0.has(m.id)&&!m.filed&&!m.keep92&&DIG92_K.includes(m.kind)&&!['open','gmq','held'].includes(m.status)).reverse();if(!nw.length)return;
+  let free=DIG92_FREE;const put=[],ALW=['brrep','revrep84','scda78','pr85','pubinv'];for(const m of nw){const c=m.cid&&cById(m.cid);if(!(c&&gmFree(c))&&!ALW.includes(m.kind)&&free>0){free--;continue}put.push(m)}if(!put.length)return;
+  const D=sendMail({kind:'dig92',from:'Segreteria',role:'Ufficio del CEO',status:'info',items:put.map(m=>m.id),subj:`Riepilogo della settimana: ${put.length} ${put.length===1?'comunicazione':'comunicazioni'}`});
+  for(const m of put){m.read=true;m.filed=true;m.dig92=D.id}}
+/* meno proposte contemporanee: al massimo 2 aperte per azienda */
+const _pr72Make92=pr72Make;
+pr72Make=function(c,k,force){const free92=k.startsWith('g91_')&&(G91.find(it=>'g91_'+it.id===k)||{}).f===0;if(!force&&!free92&&c.gm&&gmFree(c)&&!['newsite','consol','supbuy','buyrented'].includes(k)){const g=gm92(c);const env=gmEnv92(c);if(g.n>=GM92_N||(env>0&&g.amt>=env*.9))return false}if(!force&&S.mail.filter(m=>m.kind==='pr72'&&m.status==='open'&&m.cid===c.id).length>=2)return false;
+  /* fornitori: al massimo una proposta ogni due mesi per azienda, e il pagamento anticipato una volta l'anno */
+  const SUPP=['supdev','supdual','tender','supbuy','hedge','rawdip','jandeal','scf','catdual','catcons','catswitch','catstake'];
+  if(!force&&SUPP.includes(k)){const st=c.sup92=c.sup92||{};if(absW()-(st.any??-99)<8)return false;if(k==='scf'&&absW()-(st.scf??-99)<52)return false;
+    const ok=_pr72Make92(c,k,force);if(ok){st.any=absW();if(k==='scf')st.scf=absW()}return ok}
+  return _pr72Make92(c,k,force)};
+g91Month=function(){for(const c of S.companies){if(!c.last)continue;const r=gmRevY(c),n=1+(r>250&&Math.random()<.5?1:0);
+    const ks=G91.filter(it=>g91Ok(c,it)).sort(()=>Math.random()-.5).sort((a,b)=>(b.mo?1:0)-(a.mo?1:0));let made=0;
+    /* ogni mese almeno una proposta senza spesa o quasi */
+    for(const it of ks.filter(it=>(it.f||0)<=.003)){try{if(pr72Make(c,'g91_'+it.id))break}catch(e){console.error(e)}}
+    for(const it of ks.filter(it=>(it.f||0)>.003)){if(made>=n)break;try{if(pr72Make(c,'g91_'+it.id))made++}catch(e){console.error(e)}}}};
+
+/* ===== v92-5: meno crisi dei fornitori (la metà, e non più di una ogni 5 mesi per azienda) ===== */
+const _sendMail92b=sendMail;
+sendMail=function(o){if(o&&o.kind==='supcrisis'&&S&&S.companies){const c=cById(o.cid);if(c){const s=supOf(c).list.find(x=>x.id===o.sid);
+      if(absW()-(c.supCr92??-99)<20||Math.random()<.5){if(s)s.crisis=null;return o}c.supCr92=absW()}}
+  return _sendMail92b.apply(this,arguments)};
+/* proposte nuove, molte senza spesa: si aggiungono a quelle mensili dei direttori */
+const G92=[
+  {id:'terms',s:'*',n:'Incassare prima dai clienti',d:'Rinegoziamo i pagamenti dei clienti da 90 a 60 giorni, con un piccolo sconto a chi paga puntuale.',f:0,ef:{cash:.05,b:-1},pro:['Cassa subito disponibile','Nessuna spesa'],con:['Qualche cliente storico protesterà']},
+  {id:'grpbuy',s:'*',grp:true,n:'Acquisti in comune con le altre aziende del gruppo',d:'Uniamo gli ordini di energia, imballi, assicurazioni e servizi con le aziende sorelle.',f:0,ef:{v:.01},pro:['Prezzi più bassi grazie ai volumi'],con:['Serve coordinare gli uffici acquisti']},
+  {id:'review',s:'*',n:'Rivedere i contratti di energia, telefonia e assicurazioni',d:'L\'ufficio acquisti mette in gara i contratti di servizio scaduti o vecchi.',f:0,ef:{v:.006},pro:['Risparmio senza investimenti'],con:['Qualche settimana di lavoro per l\'ufficio']},
+  {id:'travel',s:'*',n:'Regole più severe su trasferte e auto aziendali',d:'Più videochiamate, voli solo oltre una certa distanza, auto in condivisione.',f:0,ef:{v:.005,m:-1},pro:['Costi di struttura in calo'],con:['Qualcuno perde un piccolo privilegio']},
+  {id:'fleetlease',s:'*',n:'Auto aziendali a noleggio invece che di proprietà',d:'Vendiamo le auto della flotta e passiamo al noleggio a lungo termine.',f:0,ef:{cash:.015,v:.002},pro:['Incasso dalla vendita delle auto'],con:['Canoni fissi da pagare']},
+  {id:'internal',s:'*',n:'Posizioni aperte prima ai dipendenti',d:'Ogni posto libero viene offerto prima a chi lavora già con noi.',f:0,ef:{m:3,e:1},pro:['Più motivazione e carriere interne'],con:['Meno idee nuove dall\'esterno']},
+  {id:'rotation',s:'*',n:'Rotazione dei giovani manager tra i reparti',d:'Sei mesi in un altro reparto per i manager più promettenti.',f:0,ef:{e:1,m:2},pro:['Manager più completi'],con:['Qualche mese di rodaggio']},
+  {id:'meetings',s:'*',n:'Meno riunioni, più decisioni',d:'Riunioni di massimo 30 minuti, con un ordine del giorno e un responsabile.',f:0,ef:{e:2,m:2},pro:['Tempo liberato per il lavoro vero'],con:['Bisogna cambiare abitudini']},
+  {id:'kpi',s:'*',n:'Cruscotto settimanale con i numeri chiave',d:'Ogni responsabile riceve il lunedì i cinque numeri del suo reparto.',f:.002,ef:{e:2},pro:['Problemi visti prima'],con:['Piccolo costo di impostazione']},
+  {id:'survey',s:'*',n:'Sondaggio sulla soddisfazione dei clienti',d:'Chiediamo ai clienti cosa migliorare, con una telefonata a quelli scontenti.',f:.002,ef:{q:1,b:1},pro:['Capiamo cosa vogliono davvero'],con:['Bisogna poi dare seguito alle risposte']},
+  {id:'referral',s:'*',n:'Programma «porta un cliente»',d:'Uno sconto a chi ci presenta un nuovo cliente.',f:.002,ef:{share:.01},pro:['Clienti nuovi a basso costo'],con:['Sconti da riconoscere']},
+  {id:'uni',s:'*',n:'Accordo con un\'università per stage e tesi',d:'Studenti in azienda su progetti veri, con un professore che li segue.',f:.003,ef:{q:1,m:1},pro:['Giovani di talento da conoscere prima degli altri'],con:['Tempo dei tutor interni']},
+  {id:'openday',s:'*',n:'Porte aperte per famiglie e clienti',d:'Una giornata in cui mostriamo l\'azienda a famiglie dei dipendenti e clienti.',f:.003,ef:{b:2,m:2},pro:['Orgoglio e reputazione locale'],con:['Una giornata di lavoro ridotto']},
+  {id:'cutline',s:'*',n:'Eliminare i prodotti e servizi che non guadagnano',d:'Il controllo di gestione ha trovato una coda di articoli in perdita.',f:0,ef:{v:.01,share:-.01},pro:['Margini più alti'],con:['Qualche cliente perde il suo articolo preferito']},
+  {id:'consign',s:['manuf','fashion','food','health'],n:'Merce in conto deposito dal fornitore principale',d:'Il fornitore tiene la merce nel nostro magazzino e la paghiamo solo quando la usiamo.',f:0,ef:{cash:.03,v:.002},pro:['Meno cassa ferma in magazzino'],con:['Il fornitore chiederà un ordine minimo annuo']},
+  {id:'lots',s:['manuf','fashion','food'],n:'Lotti d\'acquisto più piccoli e frequenti',d:'Ordiniamo meno alla volta: meno scorte e meno merce che invecchia.',f:0,ef:{cash:.02,e:1},pro:['Magazzino più leggero'],con:['Più consegne da gestire']},
+  {id:'suppaudit',s:['manuf','fashion','food','health'],n:'Visita di qualità dai fornitori con i nostri tecnici',d:'I nostri tecnici passano un giorno da ogni fornitore principale.',f:0,ef:{q:2},pro:['Meno difetti in arrivo'],con:['Qualche giornata dei tecnici fuori sede']},
+  {id:'suppscore',s:'*',n:'Pagella trimestrale dei fornitori',d:'Puntualità, qualità e prezzo misurati ogni trimestre e discussi con loro.',f:0,ef:{q:1,v:.003},pro:['Fornitori più attenti'],con:['Lavoro in più per gli acquisti']},
+  {id:'sellold',s:['manuf','logistics','energy'],n:'Vendere macchinari e mezzi inutilizzati',d:'Abbiamo attrezzature ferme da anni che occupano spazio.',f:0,ef:{cash:.025},pro:['Incasso immediato e spazio libero'],con:['Prezzo di realizzo basso']},
+  {id:'sublet',s:'*',n:'Affittare gli spazi che non usiamo',d:'Un capannone e alcuni uffici sono semivuoti: possiamo affittarli.',f:0,ef:{cash:.015},pro:['Entrata extra'],con:['Inquilini da gestire']},
+  {id:'returns',s:['manuf','fashion','food'],n:'Controlli in uscita per ridurre i resi',d:'Un controllo a campione prima della spedizione.',f:.002,ef:{q:2,v:.003},pro:['Meno resi e reclami'],con:['Qualche minuto in più per ogni spedizione']}
+];
+function g92Txt(ef,cap){return [ef.cash?`incasso di circa il ${Math.round(ef.cash*100)}% dei ricavi del trimestre`:'',g91Txt({...ef,share:ef.share>0?ef.share:0,b:ef.b>0?ef.b:0,m:ef.m>0?ef.m:0},cap)].filter(Boolean).join(', ')}
+for(const it of G92){G91.push(it);PR72['g91_'+it.id]={who:'g91',
+  cond:c=>(!it.grp||S.companies.length>1)&&g91Ok(c,it)?{id:it.id}:null,
+  mk:c=>{const Q=Math.max(.3,c.last.rev);return {subj:it.n,cost:+(it.f*Q).toFixed(4),body:`${it.d} Effetto atteso: ${g92Txt(it.ef,CAPW91[c.sector]||'capacità')}.${it.f?'':' Non costa nulla.'}`,pro:it.pro||[],con:it.con||[]}},
+  run:(c,a,x,sk)=>{const st=c.g91=c.g91||{done:{},last:{}};st.done[it.id]=true;const ok=Math.random()<.55+(sk||50)/160,k=ok?1:.5,ef=it.ef,Q=Math.max(.3,c.last.rev);
+    if(ef.q)c.quality+=ef.q*k;if(ef.b)c.brand+=ef.b*(ef.b>0?k:1);if(ef.e)c.eff+=ef.e*k;if(ef.m)c.morale+=ef.m*(ef.m>0?k:1);if(ef.share)shareMul(c,1+ef.share*(ef.share>0?k:1));
+    if(ef.v)c.g91v=(c.g91v||1)*(1-ef.v*k);let cash=0;if(ef.cash){cash=ef.cash*Q*k;inW(c.id,()=>{S.cash+=cash})}norm(c);
+    return (ok?'Fatto, con i risultati previsti':'Fatto, ma i risultati sono la metà del previsto')+(cash?`: incassati ${fmt(cash)}.`:'.')}}}
+
+/* ===== v92-6: l'obiettivo «acquisizione» del CdA vale anche per gli acquisti di quote di maggioranza ===== */
+const _logDec92=logDec;
+logDec=function(c,txt){const mm=String(txt||'').match(/^Acquisito il (\d+)% di /);if(S&&mm&&+mm[1]>=50)acqLog65().push({w:absW(),txt});return _logDec92(c,txt)};
+function acqN92(G){if(!G)return 0;const y=G.year,L=acqLog65().filter(a=>yearOf(a.w)===y).length,C=S.companies.filter(c=>c.integ&&c.integ.since!=null&&yearOf(c.integ.since)===y).length;return Math.max(L,C,G.acqOk92?1:0)}
+const _cdaAch92=cdaAch;
+cdaAch=function(g,lv,divY){if(g.k==='acq'&&acqN92(cdaOf().goals)>0)return 1;return _cdaAch92(g,lv,divY)};
+const _cdaNow92=cdaNow;
+cdaNow=function(g,lv){if(g.k==='acq'){const n=acqN92(cdaOf().goals);if(n)return `fatto (${n===1?'1 acquisizione':n+' acquisizioni'})`}return _cdaNow92(g,lv)};
+function fix92Cda(){if(!S||!S.companies||S.fix92c)return;S.fix92c=absW();const G=cdaOf().goals;if(G&&G.list&&G.list.some(g=>g.k==='acq')&&S.companies.some(c=>c.integ&&c.integ.since!=null&&c.integ.since>=absW()-52))G.acqOk92=true}
+const _migrate92=migrateState;
+migrateState=function(s){_migrate92(s);try{if(s===S&&S.phase==='game'){fix92Dirs();fix92Cda()}}catch(e){console.error(e)}};
+const _nextWeek92=nextWeek;
+nextWeek=function(){const ids0=new Set((S.mail||[]).map(m=>m.id));try{for(const c of S.companies)if(c.gmHire==='dir')c.gmHire='mgr'}catch(e){}const r=_nextWeek92();try{for(const c of S.companies)gmDirProp92(c)}catch(e){console.error(e)}try{dig92Week(ids0)}catch(e){console.error(e)}return r};
+
+/* ===== v92-4: il consigliere propone idee e dà un parere su qualsiasi decisione, investimento o acquisizione ===== */
+function adv92Ideas(){const L=[],add=(t,v)=>L.push({t,v});const ct=cashTot(),rr=runRate(),eb=ebitdaA(),nd=S.debt+(typeof bondsTot==='function'?bondsTot():0)-ct;
+  if(ct>rr*.12&&ct>.5)add(`Hai ${fmt(ct)} di cassa: possono lavorare meglio. Ti spiego le alternative.`,'cash');
+  if(eb>0&&nd/eb>3)add(`Il debito netto vale ${(nd/eb).toLocaleString('it-IT',{maximumFractionDigits:1})} volte l'EBITDA: conviene ridurlo.`,'cash');
+  for(const c of S.companies){try{const e=evalCompany(c),w=e.items.slice().sort((a,b)=>a.s-b.s)[0];if(w&&w.s<70)add(`${c.name}: ${w.tip}`,'co:'+c.id)}catch(e){}}
+  const dec=adv92Mails();if(dec.length)add(`Hai ${dec.length} ${dec.length===1?'decisione aperta':'decisioni aperte'}: posso darti un parere.`,'mail:'+dec[0].id);
+  if((S.inv||[]).length)add(`Ci sono ${S.inv.length} proposte di investimento: ti dico quali valgono la pena.`,'inv');
+  add('Vuoi crescere? Ti indico le aziende più interessanti da comprare.','acq');return L}
+function adv92Mails(){return S.mail.filter(m=>m.status==='open'&&(m.kind==='event'&&m.ev||m.kind==='pr72'||m.kind==='gmdir92'||m.cost>0)).slice(0,12)}
+function adv92Topics(){const T=[['cash','Cassa e debito'],['acq','Acquisizioni'],['inv','Investimenti proposti']];for(const c of S.companies)T.push(['co:'+c.id,c.name]);for(const m of adv92Mails())T.push(['mail:'+m.id,(m.subj||'Decisione').replace(/^Proposta: /,'')]);return T}
+function adv92Say(v){const P=x=>`<p class="small">${x}</p>`,out=[];
+  if(v==='cash'){const ct=cashTot(),eb=ebitdaA(),nd=S.debt+(typeof bondsTot==='function'?bondsTot():0)-ct,r=rateNow(),lev=eb>0?nd/eb:99,need=Math.max(.2,runRate()*.06);
+    out.push(P(`Cassa del gruppo ${fmt(ct)}, debito ${fmt(S.debt)} al ${pct(r,1)}, EBITDA annuo ${fmt(eb)}. ${nd<=0?'Hai più cassa che debiti.':`Il debito netto vale ${lev.toLocaleString('it-IT',{maximumFractionDigits:1})} volte l'EBITDA.`}`));
+    if(lev>3)out.push(P(`<b>Il mio consiglio:</b> prima di tutto riduci il debito. Sopra 3 volte l'EBITDA banche e CdA diventano nervosi e ogni crisi pesa il doppio. Usa la cassa in eccesso per rimborsi anticipati e rimanda acquisizioni costose.`));
+    else if(ct>need*2)out.push(P(`<b>Il mio consiglio:</b> tieni da parte circa ${fmt(need)} per gli imprevisti (un mese di costi). Con il resto, ${fmt(ct-need)}, in ordine: ${S.debt>.05&&r>.045?`rimborsa una parte del debito, che ti costa il ${pct(r,1)}; `:''}investi nelle aziende con margini alti, che rendono di più; valuta un'acquisizione se ne trovi una a buon prezzo; solo dopo, un dividendo ai soci.`));
+    else out.push(P(`<b>Il mio consiglio:</b> la cassa è nella norma. Non fare spese grosse senza un rientro chiaro e tieni d'occhio le aziende che bruciano liquidità.`));
+    for(const c of S.companies){const f=wFlow(c);if(f<0&&c.cash>0&&c.cash/-f<10)out.push(P(`Attenzione a ${esc(c.name)}: con questo ritmo la sua cassa basta per ${Math.max(1,Math.floor(c.cash/-f))} settimane.`))}}
+  else if(v==='acq'){const ct=cashTot(),eb=ebitdaA(),cap=Math.max(0,ct+Math.max(0,eb*3-S.debt));
+    const L=(S.ai||[]).map(a=>({a,v:aiValue(a)})).filter(x=>x.v>0&&x.v<=cap*1.1).sort((x,y)=>(y.a.margin-x.a.margin)||(x.v-y.v)).slice(0,4);
+    out.push(P(`Tra cassa e debito sostenibile puoi spendere circa ${fmt(cap)} senza mettere a rischio il gruppo.`));
+    out.push(L.length?`<div class="stack" style="gap:4px">${L.map(({a,v})=>`<p class="small">• <b>${esc(a.name)}</b>: ricavi ${fmt(a.rev)}, margine ${pct(a.margin)}, valore stimato ${fmt(v)}. ${a.margin>.12?'Margini solidi: interessante.':a.margin>0?'Margini sottili: compra solo se puoi migliorarla.':'In perdita: solo se hai un piano di rilancio.'}</p>`).join('')}</div>`:P('Al momento non vedo aziende alla tua portata: meglio rafforzare le tue.'));
+    out.push(P(`<b>Il mio consiglio:</b> compra nel tuo settore, dove conosci clienti e fornitori, e non pagare più di 6-8 volte il margine annuo. Prima di firmare chiedi sempre una verifica dei conti.`))}
+  else if(v==='inv'){const I=(S.inv||[]).slice().sort((a,b)=>((b.pe||b.p||.5)-(a.pe||a.p||.5)));
+    if(!I.length)out.push(P('Non ci sono proposte di investimento aperte.'));
+    for(const x of I.slice(0,6)){const c=x.cid&&cById(x.cid),cash=c?wGet(c.id):cashTot(),pe=x.pe??x.p??.5,sh=cash>0?x.cost/cash:9;
+      out.push(P(`• <b>${esc(x.t)}</b>${c?` (${esc(c.name)})`:''}: costo ${fmt(x.cost)}${x.fin?'':`, probabilità di successo stimata ${pct(pe)}`}. ${x.fin?'Investimento finanziario: rendimento sicuro ma basso, ha senso solo con cassa ferma.':pe>=.7&&sh<.25?'<b>Conviene.</b>':pe>=.55&&sh<.4?'Ragionevole, se ci credi.':sh>=.4?'<b>Troppo caro</b> rispetto alla cassa disponibile.':'<b>Rischioso:</b> lascerei perdere.'}`))}}
+  else if(v.startsWith('co:')){const c=cById(v.slice(3));if(!c)return '';const e=evalCompany(c),r=c.last,f=wFlow(c);
+    out.push(P(`<b>${esc(c.name)}</b>: punteggio ${e.score}/100, ricavi annui ${fmt(r.rev*4)}, margine ${pct(r.rev>0?r.ebitda/r.rev:0)}, cassa ${fmt(c.cash||0)}${f<0?`, consuma ${fmt(-f)} a settimana`:''}.`));
+    const W=e.items.slice().sort((a,b)=>a.s-b.s);out.push(`<div class="stack" style="gap:4px">${W.slice(0,3).map(it=>`<p class="small">• <b>${esc(it.k)}</b> (${Math.round(it.s)}/100): ${esc(it.tip)}</p>`).join('')}</div>`);
+    out.push(P(`<b>Il mio consiglio:</b> ${W[0].s>=80?'l\'azienda è in salute: punta sulla crescita, nuovi clienti e mercati.':`concentrati su «${W[0].k.toLowerCase()}», il punto più debole: è lì che ogni euro rende di più.`}${c.gm?` ${esc(c.gm.name)} può occuparsene: dagli la direttiva giusta.`:''}`))}
+  else if(v.startsWith('mail:')){const m=S.mail.find(x=>x.id===v.slice(5));if(!m)return P('Questa decisione non è più aperta.');const c=m.cid&&cById(m.cid);out.push(P(`<b>${esc(m.subj||'')}</b>${c?` · ${esc(c.name)}`:''}`));
+    if(m.kind==='event'&&m.ev&&c){try{const def=evDef(m.ev),q={Q:m.ev.Q},ctx=resolveCtx(c,m.ev.ctx),opts=getOpts(def,c,ctx),sc=opts.map(o=>{try{return typeof o.s==='function'?o.s(c,q,ctx):(o.s??50)}catch(e){return 50}});
+        const order=sc.map((s,i)=>i).sort((a,b)=>sc[b]-sc[a]);out.push(P(`<b>Il mio consiglio:</b> «${esc(opts[order[0]].l)}». ${sc[order[0]]-sc[order[1]??order[0]]>15?'È nettamente la scelta migliore.':`È di poco meglio di «${esc((opts[order[1]]||opts[order[0]]).l)}».`}${order.length>2?` Eviterei «${esc(opts[order[order.length-1]].l)}».`:''}`))}catch(e){out.push(P('Su questo imprevisto valuta il costo di ogni opzione rispetto alla cassa dell\'azienda.'))}}
+    else if(m.kind==='gmdir92'&&m.cand){const p=m.cand;out.push(P(`<b>Il mio consiglio:</b> ${p.skill>=62?'buon candidato, approverei.':p.skill>=48?'candidato nella media: approva se il posto è vacante da tempo, altrimenti chiedine un altro.':'candidato debole: chiederei di cercare ancora.'}`))}
+    else{const cost=m.cost||0,cash=c?wGet(c.id):cashTot(),eb=c?Math.max(0,c.last.ebitda):Math.max(0,ebitdaA()/4),sk=m.sk??60;
+      out.push(P(cost<=0?'Nessuna spesa immediata: eventuali costi arrivano dopo, se si procede.':`Costo ${fmt(cost)}: ${cash>0?`il ${pct(cost/cash)} della cassa ${c?'dell\'azienda':'del gruppo'}`:'non c\'è cassa disponibile'}${eb>0?`, ${(cost/eb).toLocaleString('it-IT',{maximumFractionDigits:1})} volte il margine del trimestre`:''}.`));
+      if(m.pro&&m.pro.length)out.push(P(`A favore: ${m.pro.map(esc).join('; ')}. Contro: ${(m.con||[]).map(esc).join('; ')||'nessuno evidente'}.`));
+      const verdict=cost<=0?'nessuna spesa subito: se pro e contro ti convincono approva, poi valuta con calma i costi successivi.':cash<=0||cost>cash*.5?'sconsiglio: assorbirebbe troppa cassa. Rimanda o chiedi una versione più piccola.':cost>eb*1.5&&eb>0?'è una spesa grande rispetto ai margini: approva solo se il beneficio è sicuro e duraturo.':'spesa sostenibile: se il beneficio ti convince, approva.';
+      out.push(P(`<b>Il mio consiglio:</b> ${verdict}${sk<50?` Chi propone ha poca esperienza (competenza ${Math.round(sk)}): prendi le promesse con prudenza.`:''}`))}
+    out.push(`<button class="btn sm" data-act="msel" data-v="${m.id}">Apri la decisione</button>`)}
+  return out.join('')}
+const _vAdvisor92=vAdvisor;
+vAdvisor=function(){const h=_vAdvisor92(),I=adv92Ideas().slice(0,3);
+  const blk=`<p class="eyebrow" style="margin-top:6px">Idee e consigli</p>${I.map(x=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${esc(x.t)}</span><button class="btn sm" data-act="adv92" data-v="${x.v}">Parliamone</button></div>`).join('')}<button class="btn sm primary" data-act="adv92" data-v="">Chiedi un consiglio</button>`;
+  return h.replace(/<\/section>\s*$/,blk+'</section>')};
+function vAdv92(){const T=adv92Topics(),v=UI.adv92||T[0][0];
+  return `<div class="scrim"><div class="modal stack" role="dialog" aria-modal="true" style="gap:10px;max-width:720px"><div class="row between"><h3 style="margin:0">Il consigliere</h3><button class="btn sm ghost" data-act="closemodal">Chiudi</button></div>
+   <p class="small muted">Su cosa vuoi un parere? Scegli un argomento: guardo i numeri e ti dico cosa farei.</p>
+   <div class="pills">${T.map(([k,l])=>`<button class="pickbtn" data-act="adv92" data-v="${k}" aria-pressed="${k===v}">${esc(l.length>42?l.slice(0,40)+'…':l)}</button>`).join('')}</div>
+   <section class="evalbox stack" style="gap:6px">${adv92Say(v)||'<p class="small muted">Scegli un argomento.</p>'}</section></div></div>`}
+ACT.adv92=function(d){if(d.v)UI.adv92=d.v;else if(!UI.adv92)UI.adv92='cash';UI.modal='adv92';render()};
+const _msel92=ACT.msel;
+ACT.msel=function(d,el){if(UI.modal==='adv92'){UI.modal=null;UI.tab='posta'}return _msel92(d,el)};
+const _vModal92=vModal;
+vModal=function(){return UI.modal==='adv92'?vAdv92():_vModal92()};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
