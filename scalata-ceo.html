@@ -9877,6 +9877,71 @@ vMailBody=function(m){let h=_vMailBody96(m);
 const _migrate95=migrateState;
 migrateState=function(s){_migrate95(s);try{if(s===S&&S.phase==='game')fix95Stale()}catch(e){console.error(e)}};
 
+/* ===== v97: obiettivi annuali a scelta per ogni direttore + meno richieste sull'organico di produzione ===== */
+const rv97=c=>c.last&&c.last.rev>0?c.last.rev:0;
+const G97={
+  rev:{n:'Crescita dei ricavi',d:'Più fatturato rispetto a inizio anno.',m:'g',get:c=>rv97(c),t:[.04,.08,.14],for:['sales','service','mkt','gm']},
+  ebitda:{n:"Crescita dell'EBITDA",d:'Più margine operativo in valore.',m:'g',get:c=>c.last?c.last.ebitda:0,t:[.05,.1,.18],for:['gm','fin']},
+  margin:{n:'Margine EBITDA',d:'EBITDA in percentuale dei ricavi.',m:'d',u:'punti',get:c=>rv97(c)?c.last.ebitda/rv97(c)*100:0,t:[.5,1.5,3],for:['fin','gm','ops']},
+  cash:{n:'Cassa aziendale',d:'Liquidità disponibile in azienda.',m:'g',get:c=>Math.max(0,wGet(c.id)||0),t:[.05,.15,.3],for:['fin','gm']},
+  varc:{n:'Costi variabili sui ricavi',d:'Materiali e costi di produzione per ogni euro venduto.',m:'r',get:c=>rv97(c)?c.last.varC/rv97(c):0,t:[.01,.03,.06],for:['ops','quality','it']},
+  over:{n:'Spese generali sui ricavi',d:'Costi di struttura per ogni euro venduto.',m:'r',get:c=>rv97(c)?c.last.over/rv97(c):0,t:[.02,.05,.1],for:['fin','it','hr']},
+  pers:{n:'Costo del personale sui ricavi',d:'Stipendi per ogni euro venduto.',m:'r',get:c=>rv97(c)?c.last.pers/rv97(c):0,t:[.02,.05,.1],for:['hr','fin']},
+  prod:{n:'Ricavi per dipendente',d:'Produttività di ogni persona.',m:'g',get:c=>c.employees>0?rv97(c)/c.employees:0,t:[.03,.07,.12],for:['hr','ops','it']},
+  demand:{n:'Domanda dei clienti',d:'Ordini e richieste che arrivano dal mercato.',m:'g',get:c=>c.last?c.last.demand:0,t:[.04,.08,.15],for:['mkt','sales']},
+  sold:{n:'Volumi venduti',d:'Quantità effettivamente consegnate.',m:'g',get:c=>c.last?c.last.sold:0,t:[.03,.07,.12],for:['sales','ops','service']},
+  inv:{n:'Riduzione delle scorte',d:'Meno magazzino fermo e meno capitale immobilizzato.',m:'r',get:c=>c.invVal||0,t:[.05,.12,.2],for:['ops','fin']},
+  mktc:{n:'Efficienza del marketing',d:'Ricavi per ogni euro di marketing.',m:'g',get:c=>c.last&&c.last.mktC>0?rv97(c)/c.last.mktC:0,t:[.03,.07,.12],for:['mkt']},
+  quality:{n:'Qualità del prodotto',d:'Indice di qualità (massimo 100).',m:'d',u:'punti',cap:100,get:c=>c.quality,t:[1,3,6],for:['quality','rd','ops']},
+  brand:{n:'Forza del marchio',d:'Notorietà e reputazione (massimo 100).',m:'d',u:'punti',cap:100,get:c=>c.brand,t:[2,5,8],for:['mkt','service']},
+  morale:{n:'Morale aziendale',d:'Clima di tutta l’azienda (massimo 100).',m:'d',u:'punti',cap:100,get:c=>c.morale,t:[1,4,8],for:['hr','gm']},
+  eff:{n:'Efficienza operativa',d:'Indice di efficienza (massimo 100).',m:'d',u:'punti',cap:100,get:c=>c.eff,t:[2,4,7],for:['ops','it']},
+  dskill:{n:'Competenza del reparto',d:'Formazione e crescita delle persone del suo reparto.',m:'d',u:'punti',cap:95,get:(c,k)=>k&&c.depts[k]?c.depts[k].skill:0,t:[2,4,7],for:DKEYS},
+  dmor:{n:'Morale del reparto',d:'Clima nel suo reparto (massimo 100).',m:'d',u:'punti',cap:100,get:(c,k)=>k&&c.depts[k]?c.depts[k].morale:0,t:[2,5,9],for:DKEYS}};
+const G97_DEF={sales:'rev',ops:'eff',quality:'quality',service:'rev',rd:'quality',mkt:'brand',hr:'morale',fin:'margin',it:'eff',gm:'ebitda'};
+const g97Ok=(id,k)=>!!G97[id]&&!(k==='gm'&&(id==='dskill'||id==='dmor'));
+const _mboOf97=mboOf;
+mboOf=function(c){const fresh=!c.mbo||c.mbo.year!==yearOf();const M=_mboOf97(c);c.mboG97=c.mboG97||{};
+  for(const k in M.items){const it=M.items[k];if(it.g&&G97[it.g])continue;const g=g97Ok(c.mboG97[k],k)?c.mboG97[k]:G97_DEF[k]||'rev';it.g=g;
+    if(fresh||g!==G97_DEF[k])it.base=G97[g].get(c,k);it.sc=1}
+  return M};
+function g97Tg(c,k){const it=mboOf(c).items[k],K=G97[it.g];let tg=K.t[it.lv]*(it.sc||1);if(K.cap!=null)tg=Math.min(tg,Math.max(0,K.cap-it.base));return tg}
+function g97Keep(c,k){const it=mboOf(c).items[k],K=G97[it.g];return K.cap!=null&&it.base>=K.cap-1.5}
+mboAch=function(c,k){const it=mboOf(c).items[k];if(!it)return 0;const K=G97[it.g];if(!K)return 0;const cur=K.get(c,k),b=it.base;
+  if(g97Keep(c,k))return cur>=b-1?1:clamp(1-(b-1-cur)/10,0,1);
+  const tg=g97Tg(c,k),got=K.m==='g'?(b>0?cur/b-1:0):K.m==='r'?(b>0?1-cur/b:0):cur-b;return clamp(tg>0?got/tg:0,0,1.3)};
+function g97Txt(c,k){const it=mboOf(c).items[k],K=G97[it.g];if(g97Keep(c,k))return `restare sopra ${Math.round(it.base-1)}`;const tg=g97Tg(c,k);
+  return K.m==='g'?`+${pct(tg)}`:K.m==='r'?`−${pct(tg)}`:`+${tg.toLocaleString('it-IT',{maximumFractionDigits:1})} ${K.u}`}
+function g97Cur(c,k){const it=mboOf(c).items[k],K=G97[it.g],cur=K.get(c,k),b=it.base;
+  if(K.m==='d')return `${cur-b>=0?'+':'−'}${Math.abs(cur-b).toLocaleString('it-IT',{maximumFractionDigits:1})} ${K.u}`;if(!(b>0))return '—';const v=cur/b-1;return `${v>=0?'+':'−'}${pct(Math.abs(v))}`}
+vMBO=function(c){const M=mboOf(c),ks=[...DKEYS,'gm'].filter(k=>mboWho(c,k));if(!ks.length)return '';const wk=absW()%52;
+  return `<section class="card stack"><div class="row between"><h3>Obiettivi ${2027+M.year}</h3><span class="small muted">Valutazione a fine anno</span></div>
+   <p class="small muted">Scegli tu l'obiettivo di ogni direttore tra ${Object.keys(G97).length} possibili (in cima quelli più adatti al suo reparto) e il livello di difficoltà. A fine anno il bonus è pagato in proporzione al risultato. Obiettivi sfidanti spingono di più, ma se mancati demotivano.${wk>=13?' Se cambi un obiettivo ora, si parte dal valore di oggi e il traguardo si riduce in base ai mesi che restano.':''}</p>
+   <div class="tbl-wrap"><table><thead><tr><th>Direttore</th><th>Obiettivo</th><th class="n">Traguardo</th><th class="n">A oggi</th><th class="n">Raggiunto</th><th>Livello</th></tr></thead><tbody>
+   ${ks.map(k=>{const p=mboWho(c,k),a=mboAch(c,k),it=M.items[k],lv=it.lv;const ids=Object.keys(G97).filter(id=>g97Ok(id,k)),fit=ids.filter(id=>G97[id].for.includes(k)),oth=ids.filter(id=>!G97[id].for.includes(k));
+     const op=id=>`<option value="${id}"${id===it.g?' selected':''}>${esc(G97[id].n)}</option>`;
+     return `<tr><td>${esc(p.name)}<br><span class="small muted">${k==='gm'?'Direttore generale':DEPTS[k].n}</span></td>
+     <td><select data-chg="mbog97" data-k="${k}" aria-label="Obiettivo di ${esc(p.name)}" style="max-width:220px"><optgroup label="Adatti al ruolo">${fit.map(op).join('')}</optgroup><optgroup label="Altri">${oth.map(op).join('')}</optgroup></select><br><span class="small muted">${esc(G97[it.g].d)}</span></td>
+     <td class="n">${g97Txt(c,k)}</td><td class="n">${g97Cur(c,k)}</td><td class="n ${a>=1?'good':a<.5?'bad':'warn'}">${pct(a)}</td>
+     <td><div class="pills">${MBO_LV.map((l,i)=>`<button class="pickbtn" data-act="mbolv" data-k="${k}" data-v="${i}" aria-pressed="${lv===i}">${l}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table></div></section>`};
+function mboSet97(k,g){const c=selComp();if(!c||!g97Ok(g,k))return;const M=mboOf(c),it=M.items[k];if(!it||it.g===g)return;
+  const wk=absW()%52;it.g=g;it.base=G97[g].get(c,k);it.sc=wk<13?1:clamp((52-wk)/52,.25,1);c.mboG97=c.mboG97||{};c.mboG97[k]=g;
+  const p=mboWho(c,k);logDec(c,`Obiettivo ${2027+M.year} di ${p?p.name:k}: ${G97[g].n.toLowerCase()}.`);save();render()}
+document.addEventListener('change',e=>{const el=e.target&&e.target.closest&&e.target.closest('[data-chg="mbog97"]');if(el)mboSet97(el.dataset.k,el.value)});
+const _yearEval97=yearEval;
+yearEval=function(c){const M=c.mbo,saved={};if(M&&M.items)for(const k in M.items){const g=M.items[k].g;if(g&&G97[g]&&MBO_K[k]){saved[k]=MBO_K[k];MBO_K[k]={...MBO_K[k],n:G97[g].n}}}
+  try{return _yearEval97(c)}finally{for(const k in saved)MBO_K[k]=saved[k]}};
+/* organico di produzione: al massimo una richiesta (assumere, ridurre, capacità) ogni 13 settimane per azienda,
+   e niente richiesta opposta prima di 26 settimane dall'ultima */
+function hc97Ok(c,t){const H=c.hc97||{w:-999,t:''},since=absW()-H.w;if(since<13)return false;if(H.t&&t!==H.t&&(t==='hire'||t==='layoff')&&(H.t==='hire'||H.t==='layoff')&&since<26)return false;return true}
+const hc97Mark=(c,t)=>{c.hc97={w:absW(),t}};
+const _sendNeed97=sendNeed;
+sendNeed=function(c,k,...a){if(k==='ops'){if(!hc97Ok(c,'hire'))return;hc97Mark(c,'hire')}return _sendNeed97(c,k,...a)};
+const _gmPropose97=gmPropose;
+gmPropose=function(c,type,...a){if(type==='hire'||type==='layoff'){if(!hc97Ok(c,type))return;hc97Mark(c,type)}return _gmPropose97(c,type,...a)};
+const _capSend97=capSend;
+capSend=function(c,o,lost,u,why){if(!why){if(!hc97Ok(c,'cap'))return;hc97Mark(c,'cap')}return _capSend97(c,o,lost,u,why)};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
