@@ -10040,7 +10040,7 @@ function vComp98(){const secs=[...new Set(S.companies.map(c=>c.sector))];const r
     rows.push(`<div class="stack" style="gap:4px"><span class="small"><b>${esc(SECTORS[sec].name)}</b> <span class="muted">· tu: ${esc(me.map(c=>c.name).join(', '))}, ${fmt(me.reduce((a,c)=>a+c.last.rev*4,0))}</span></span>
       ${L.map(a=>`<div class="row between small" style="gap:8px"><span>${esc(a.name)} <span class="muted">· ${esc(a.country||'')}</span></span><span class="muted">${fmt(a.rev)} · forza ${Math.round(aiStrength(a))}</span></div>`).join('')}
       ${R.last?`<span class="small ${R.last.hit?'bad':'muted'}">Ultima mossa (${shortDate(R.last.w)}): ${esc(R.last.txt)}</span>`:'<span class="small muted">Nessuna mossa recente.</span>'}</div>`)}
-  if(!rows.length)return '';return `<section class="card stack" style="gap:10px"><div class="row between"><h3 style="margin:0">Concorrenti nei tuoi settori</h3><button class="btn sm ghost" data-act="tab" data-v="carriera">Grafici dell'andamento</button></div><p class="small muted">I due concorrenti più vicini a te per dimensione in ogni settore. Ogni trimestre possono fare una mossa: più sono forti rispetto alla tua attrattività, più fa male.</p>${rows.join('')}</section>`}
+  if(!rows.length)return '';return `<section class="card stack" style="gap:10px"><div class="row between"><h3 style="margin:0">Concorrenti nei tuoi settori</h3><button class="btn sm ghost" data-act="tab" data-v="andamento">Andamento e grafici</button></div><p class="small muted">I due concorrenti più vicini a te per dimensione in ogni settore. Ogni trimestre possono fare una mossa: più sono forti rispetto alla tua attrattività, più fa male.</p>${rows.join('')}</section>`}
 const _vGroup98=vGroup;
 vGroup=function(){let h=_vGroup98();try{h+=vComp98()}catch(e){console.error(e)}return h};
 /* --- 5. Momenti chiave sotto i grafici --- */
@@ -10057,6 +10057,63 @@ const _nextWeek98=nextWeek;
 nextWeek=function(){const q0=Math.floor(absW()/13),r=_nextWeek98();try{idx98Week();
   if(Math.floor(absW()/13)!==q0){tq98Send();riv98Quarter()}
   for(const m of S.mail)if(m.kind==='tq98'&&m.status==='open'&&absW()>m.deadline){m.status='done';m.out='Colloqui chiusi: per chi non hai deciso nulla, tutto resta com\'era.'}}catch(e){console.error(e)}save();return r};
+
+/* ===== v99: nuova scheda «Andamento»: obiettivi, margini, EBITDA, persone e costi in un solo posto ===== */
+let AND99=false,AND_T99=false;
+MORE_T.splice(0,0,['andamento','Andamento']);NVI.andamento='<path d="M4 19V5M4 19h16"/><path d="M7 15l4-4 3 3 5-6"/>';
+const _vHeader99=vHeader;
+vHeader=function(){const h=_vHeader99();return h.replace(/(<button class="tab" role="tab" aria-selected="[^"]*" data-act="tab" data-v="gruppo">[^<]*<\/button>)/,`$1<button class="tab" role="tab" aria-selected="${UI.tab==="andamento"||AND_T99}" data-act="tab" data-v="andamento">Andamento</button>`)};
+const _vGame99=vGame;
+vGame=function(){if(UI.tab!=="andamento")return _vGame99();const of=vCareer;vCareer=vAnd99;UI.tab="carriera";AND_T99=true;let h;try{h=_vGame99()}finally{vCareer=of;UI.tab="andamento";AND_T99=false}
+  h=h.replace(/aria-selected="true"( data-act="tab" data-v="carriera")/,'aria-selected="false"$1').replace(/(aria-current=")true(" data-act="tab" data-v="carriera")/,'$1false$2');
+  return h.replace(/<span class="l">Carriera<\/span>/,'<span class="l">Andamento</span>')};
+/* i riquadri spostati qui non compaiono più nelle altre pagine */
+const _vMBO99=vMBO,_vCdaProg99=vCdaProg,_vDash99=vDash;
+vMBO=function(c){return AND99?_vMBO99(c):''};
+vCdaProg=function(){return AND99?_vCdaProg99():''};
+vDash=function(){return AND99?_vDash99():''};
+/* dati per anno: anni chiusi + anno in corso proiettato */
+function fin99(ids){const Y=[];const add=(year,co,cur,f)=>{const t={year,cur,rev:0,varC:0,pers:0,ebitda:0,over:0};let any=false;for(const id of ids){const x=co[id];if(!x)continue;any=true;for(const k of ['rev','varC','pers','ebitda','over'])t[k]+=(x[k]||0)*f}if(any)Y.push(t)};
+  for(const y of (S.fyHist||[]))add(y.year,y.co,false,1);if(S.fy&&S.fy.co){const el=(absW()%52)+1;add(S.fy.year,S.fy.co,true,52/el)}return Y.sort((a,b)=>a.year-b.year).slice(-5)}
+const opsLbl99=c=>c&&c.sector==='manuf'?'Produzione (operai)':c&&['food','fashion','health'].includes(c.sector)?'Produzione e punti vendita':'Operativi';
+function ppl99(cs){let prod=0,off=0,pers=0;for(const c of cs){const t=tempOf(c);for(const k of DKEYS){const n=(c.depts[k].size||0)+((t.by&&t.by[k])||0);if(k==='ops')prod+=n;else off+=n}pers+=(c.last&&c.last.pers||0)*4}
+  const wp=prod*.8,wo=off*1.15,cp=wp+wo>0?pers*wp/(wp+wo):0;return {prod,off,pers,cp,co:pers-cp}}
+function vAnd99(){AND99=true;try{
+  const grp=isGrp()||!multi(),c=grp?null:selComp(),cs=grp?S.companies:[c],ids=cs.map(x=>x.id),name=grp?groupLabel():c.name;
+  const Y=fin99(ids),last=Y[Y.length-1],prev=Y.filter(y=>!y.cur).slice(-1)[0];
+  const P=planRow(yearOf());let budget='';
+  if(P){const lyAll=prev?Object.values((S.fyHist.find(y=>y.year===prev.year)||{}).co||{}).reduce((a,x)=>a+(x.rev||0),0):0,share=grp?1:lyAll>0&&prev?prev.rev/lyAll:1/S.companies.length;
+    const br=P.rev*share,be=P.ebitda*share,el=((absW()%52)+1)/52,ytd=Y.find(y=>y.cur),yr=ytd?ytd.rev*el:0,ye=ytd?ytd.ebitda*el:0;
+    const row=(l,a,t)=>{const p=t>0?a/(t*el):0;return `<div class="stack" style="gap:3px"><div class="row between" style="gap:8px"><span><b>${l}</b> <span class="small muted">· budget ${fmt(t)} · a oggi ${fmt(a)}</span></span><span class="pill ${p>=1?'good':p>=.85?'warn':'bad'}">${p>=1?'In linea':p>=.85?'Un po\' indietro':'In ritardo'} · ${pct(p)} del previsto</span></div><div class="meter"><i style="width:${clamp(t>0?a/t*100:0,0,100)}%;background:var(--${p>=1?'good':p>=.85?'warn':'bad'})"></i></div></div>`};
+    budget=`<section class="card stack" style="gap:10px"><div class="row between"><h3 style="margin:0">Obiettivi ${grp?'del gruppo':'dell\'azienda'} ${2027+yearOf()}</h3><span class="small muted">${MESI[monthOf(absW())]} · anno trascorso ${pct(el)}</span></div>
+      <p class="small muted">${grp?'Il budget dell\'anno dal piano triennale.':'La quota di questa azienda nel budget del piano triennale, in proporzione ai ricavi dell\'anno scorso.'} «In linea» vuol dire che a oggi sei avanti rispetto al tempo trascorso.</p>${row('Ricavi',yr,br)}${row('EBITDA',ye,be)}</section>`}
+  const tbl=Y.length?`<div class="tbl-wrap"><table><thead><tr><th>Anno</th><th class="n">Ricavi</th><th class="n">Gross margin</th><th class="n">%</th><th class="n">EBITDA</th><th class="n">%</th><th class="n">Costo personale</th></tr></thead><tbody>${Y.map(y=>{const gm=y.rev-y.varC;return `<tr><td>${2027+y.year}${y.cur?' <span class="small muted">(in corso, proiezione)</span>':''}</td><td class="n">${fmt(y.rev)}</td><td class="n">${fmt(gm)}</td><td class="n">${pct(y.rev>0?gm/y.rev:0,1)}</td><td class="n">${fmt(y.ebitda)}</td><td class="n ${y.ebitda<0?'bad':''}">${pct(y.rev>0?y.ebitda/y.rev:0,1)}</td><td class="n">${fmt(y.pers)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">I dati per anno compaiono dopo le prime settimane di gioco.</p>';
+  const yp=fn=>Y.map(y=>({v:fn(y),w:y.year*52+51})).filter(p=>isFinite(p.v));
+  const Q=(S.qh||[]).filter(q=>q.co),qp=fn=>Q.map(q=>{let v=0,ok=false;for(const id of ids){const x=q.co[id];if(x){ok=true;v+=fn(x)||0}}return ok?{v,w:q.w}:null}).filter(Boolean);
+  const pc=v=>v.toLocaleString('it-IT',{maximumFractionDigits:1})+'%';
+  const yc=s=>s.replace(/(\d+) trimestri/,'$1 anni');const charts=[yc(miniChart('Gross margin % per anno',yp(y=>y.rev>0?(y.rev-y.varC)/y.rev*100:0),pc)),yc(miniChart('EBITDA per anno',yp(y=>y.ebitda),fmt)),miniChart('EBITDA annuo, per trimestre',qp(x=>x.eb),fmt),miniChart('Fatturato annuo, per trimestre',qp(x=>x.rr),fmt)];
+  const pp=ppl99(cs),rr=cs.reduce((a,x)=>a+x.last.rev*4,0),eb=cs.reduce((a,x)=>a+x.last.ebitda*4,0),vc=cs.reduce((a,x)=>a+x.last.varC*4,0),tot=pp.prod+pp.off;
+  const av=k=>cs.length?cs.reduce((a,x)=>a+(x[k]||0),0)/cs.length:0,cash=grp?cashTot():wGet(c.id),pcs=cs.filter(x=>!noProd91(x)),dem=pcs.reduce((a,x)=>a+(x.last.demand||0),0),cap=pcs.reduce((a,x)=>a+(x.last.cap||0),0);
+  const T=(l,v,s,cls)=>`<div class="tile"><small>${l}</small><span class="v ${cls||''}">${v}</span>${s?`<span class="small muted">${s}</span>`:''}</div>`;
+  const now=`<section class="card stack"><h3 style="margin:0">Oggi, al ritmo attuale</h3><div class="tiles">
+    ${T('Ricavi annui',fmt(rr))}${T('Gross margin',fmt(rr-vc),rr>0?pct((rr-vc)/rr,1)+' dei ricavi':'')}${T('EBITDA annuo',fmt(eb),rr>0?pct(eb/rr,1)+' dei ricavi':'',eb<0?'bad':'')}${T('Cassa',fmt(cash))}
+    ${T('Ricavi per dipendente',fmt(tot>0?rr/tot:0))}${T('Costo personale',fmt(pp.pers),rr>0?pct(pp.pers/rr,1)+' dei ricavi':'')}${cap>0?T('Uso della capacità',pct(cap>0?dem/cap:0),dem>cap?'la domanda supera la capacità':'',dem>cap*1.02?'bad':''):''}
+    ${T('Qualità / Marchio',`${Math.round(av('quality'))} / ${Math.round(av('brand'))}`,'su 100')}${T('Morale / Efficienza',`${Math.round(av('morale'))} / ${Math.round(av('eff'))}`,'su 100')}</div></section>`;
+  const ppl=`<section class="card stack"><h3 style="margin:0">Persone e costo del personale</h3>
+    <div class="tbl-wrap"><table><thead><tr><th></th><th class="n">Persone</th><th class="n">Quota</th><th class="n">Costo annuo (stima)</th><th class="n">Costo medio</th></tr></thead><tbody>
+    <tr><td>${esc(grp?'Produzione e operativi':opsLbl99(c))}</td><td class="n">${Math.round(pp.prod).toLocaleString('it-IT')}</td><td class="n">${pct(tot>0?pp.prod/tot:0)}</td><td class="n">${fmt(pp.cp)}</td><td class="n">${pp.prod>0?fmtSal(pp.cp/pp.prod*1000):'—'}</td></tr>
+    <tr><td>Impiegati e uffici</td><td class="n">${Math.round(pp.off).toLocaleString('it-IT')}</td><td class="n">${pct(tot>0?pp.off/tot:0)}</td><td class="n">${fmt(pp.co)}</td><td class="n">${pp.off>0?fmtSal(pp.co/pp.off*1000):'—'}</td></tr>
+    <tr><td><b>Totale</b></td><td class="n"><b>${Math.round(tot).toLocaleString('it-IT')}</b></td><td class="n">100%</td><td class="n"><b>${fmt(pp.pers)}</b></td><td class="n">${tot>0?fmtSal(pp.pers/tot*1000):'—'}</td></tr></tbody></table></div>
+    <p class="small muted">Produzione e operativi sono il reparto ${esc(DEPTS.ops.n)}; gli altri reparti sono impiegati e uffici. Interinali e stagisti compresi. La divisione del costo è una stima: un impiegato costa in media circa il 40% in più di un operaio.</p>
+    ${grp?'':`<div class="tbl-wrap"><table><thead><tr><th>Reparto</th><th class="n">Persone</th></tr></thead><tbody>${DKEYS.map(k=>`<tr><td>${DEPTS[k].n}</td><td class="n">${c.depts[k].size}</td></tr>`).join('')}</tbody></table></div>`}</section>`;
+  const dirs=grp?`<section class="card stack"><h3 style="margin:0">Obiettivi dei direttori</h3><p class="small muted">Gli obiettivi dei direttori si fissano azienda per azienda: scegli un'azienda nella barra in alto.</p><div class="row" style="gap:6px;flex-wrap:wrap">${S.companies.map(x=>`<button class="btn sm" data-act="ctx" data-v="${x.id}">${esc(x.name)}</button>`).join('')}</div></section>`:_vMBO99(c);
+  return `<div><p class="eyebrow">Andamento · ${esc(name)}</p><h2>${grp?'Come va il gruppo':'Come va l\'azienda'}</h2></div>
+    ${budget}${grp?_vCdaProg99():''}${dirs}
+    <section class="card stack"><h3 style="margin:0">Margini anno per anno</h3>${tbl}<div class="tiles">${charts.join('')}</div></section>
+    ${now}${ppl}${grp?_vDash99():''}`}finally{AND99=false}}
+/* i colloqui portano qui per cambiare obiettivo */
+const _tq99=ACT.tq98;
+ACT.tq98=function(d,el){if(d.v==='chg'){const m=S.mail.find(z=>z.id===d.m),r=m&&m.rows[+d.i],c=r&&cById(r.cid);if(c){UI.tab='andamento';UI.sel=c.id;UI.ctx=c.id;render();scrollTo(0,0);toast('Scegli il nuovo obiettivo nella tabella «Obiettivi».');return}}return _tq99(d,el)};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
