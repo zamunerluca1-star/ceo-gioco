@@ -10103,6 +10103,52 @@ function vAnd99(){AND99=true;try{
 const _tq99=ACT.tq98;
 ACT.tq98=function(d,el){if(d.v==='chg'){const m=S.mail.find(z=>z.id===d.m),r=m&&m.rows[+d.i],c=r&&cById(r.cid);if(c){UI.tab='andamento';UI.sel=c.id;UI.ctx=c.id;render();scrollTo(0,0);toast('Scegli il nuovo obiettivo nella tabella «Obiettivi».');return}}return _tq99(d,el)};
 
+/* ===== v100: da Andamento si impostano gli obiettivi dei direttori anche nella vista di gruppo, e quelli dei direttori di filiale ===== */
+let C100=null;
+document.addEventListener('change',e=>{const el=e.target&&e.target.closest&&e.target.closest('[data-c]');C100=el?el.dataset.c:null},true);
+const _mboSet100=mboSet97;
+mboSet97=function(k,g){const id=C100;C100=null;if(id&&cById(id)){const os=selComp;selComp=()=>cById(id);try{return _mboSet100(k,g)}finally{selComp=os}}return _mboSet100(k,g)};
+const _mbolv100=ACT.mbolv;
+ACT.mbolv=function(d,el){if(d.c&&cById(d.c)){const c=cById(d.c);mboOf(c).items[d.k].lv=+d.v;save();render();return}return _mbolv100(d,el)};
+const mboFor100=c=>_vMBO99(c).replace(/data-chg="mbog97"/g,`data-chg="mbog97" data-c="${c.id}"`).replace(/data-act="mbolv"/g,`data-act="mbolv" data-c="${c.id}"`).replace(/<h3>Obiettivi /,`<h3>${esc(c.name)} · Obiettivi `);
+/* obiettivi dei direttori di filiale */
+const BG100={
+  brev:{n:'Crescita dei ricavi della filiale',d:'Più vendite nel paese.',m:'g',get:(c,b)=>b.last?b.last.rev||0:0,t:[.05,.1,.18]},
+  bmar:{n:'Margine della filiale',d:'EBITDA della filiale in percentuale dei suoi ricavi.',m:'d',u:'punti',get:(c,b)=>b.last&&b.last.rev>0?b.last.ebitda/b.last.rev*100:0,t:[1,3,6]},
+  bsh:{n:'Quota di mercato nel paese',d:'Clienti conquistati sui concorrenti locali.',m:'g',get:(c,b,r)=>c.regions[r]||0,t:[.03,.07,.12]},
+  bmor:{n:'Morale della squadra',d:'Clima nella filiale (massimo 100).',m:'d',u:'punti',cap:100,get:(c,b)=>b.dir?b.dir.morale:0,t:[3,6,10]}};
+function bmboOf(c){const y=yearOf();if(!c.bmbo100||c.bmbo100.year!==y){const old=c.bmbo100&&c.bmbo100.items||{},it={};for(const r of Object.keys(c.branches||{})){const b=c.branches[r],g=old[r]&&BG100[old[r].g]?old[r].g:'brev';it[r]={g,lv:old[r]?old[r].lv:1,base:BG100[g].get(c,b,r),sc:1}}c.bmbo100={year:y,items:it}}
+  for(const r of Object.keys(c.branches||{}))if(!c.bmbo100.items[r]){const b=c.branches[r];c.bmbo100.items[r]={g:'brev',lv:1,base:BG100.brev.get(c,b,r),sc:1}}return c.bmbo100}
+function bTg100(c,r){const it=bmboOf(c).items[r],K=BG100[it.g];let t=K.t[it.lv]*(it.sc||1);if(K.cap!=null)t=Math.min(t,Math.max(0,K.cap-it.base));return t}
+function bAch100(c,r){const it=bmboOf(c).items[r],K=BG100[it.g],b=c.branches[r];if(!b)return 0;const cur=K.get(c,b,r);if(K.cap!=null&&it.base>=K.cap-1.5)return cur>=it.base-1?1:clamp(1-(it.base-1-cur)/10,0,1);
+  const t=bTg100(c,r),got=K.m==='g'?(it.base>0?cur/it.base-1:(cur>0?1:0)*t):cur-it.base;return clamp(t>0?got/t:0,0,1.3)}
+function bTxt100(c,r){const it=bmboOf(c).items[r],K=BG100[it.g];if(K.cap!=null&&it.base>=K.cap-1.5)return `restare sopra ${Math.round(it.base-1)}`;const t=bTg100(c,r);return K.m==='g'?`+${pct(t)}`:`+${t.toLocaleString('it-IT',{maximumFractionDigits:1})} ${K.u}`}
+function bCur100(c,r){const it=bmboOf(c).items[r],K=BG100[it.g],cur=K.get(c,c.branches[r],r),b=it.base;if(K.m==='d')return `${cur-b>=0?'+':'−'}${Math.abs(cur-b).toLocaleString('it-IT',{maximumFractionDigits:1})} ${K.u}`;if(!(b>0))return '—';const v=cur/b-1;return `${v>=0?'+':'−'}${pct(Math.abs(v))}`}
+function vBMBO100(c){const rs=Object.keys(c.branches||{}).filter(r=>c.branches[r].dir);if(!rs.length)return '';const M=bmboOf(c);
+  return `<section class="card stack"><div class="row between"><h3>${esc(c.name)} · Obiettivi ${2027+M.year} dei direttori di filiale</h3><span class="small muted">Valutazione a fine anno</span></div>
+   <p class="small muted">Per ogni filiale scegli l'obiettivo e il livello. A fine anno il direttore riceve un bonus in proporzione al risultato; se lo manca, il morale cala.</p>
+   <div class="tbl-wrap"><table><thead><tr><th>Filiale</th><th>Obiettivo</th><th class="n">Traguardo</th><th class="n">A oggi</th><th class="n">Raggiunto</th><th>Livello</th></tr></thead><tbody>
+   ${rs.map(r=>{const b=c.branches[r],it=M.items[r],a=bAch100(c,r);return `<tr><td>${esc(REG[r].name)}<br><span class="small muted">${esc(b.dir.name)}</span></td>
+     <td><select data-chg="bmbo100" data-c="${c.id}" data-r="${r}" aria-label="Obiettivo della filiale ${esc(REG[r].name)}" style="max-width:220px">${Object.keys(BG100).map(g=>`<option value="${g}"${g===it.g?' selected':''}>${esc(BG100[g].n)}</option>`).join('')}</select><br><span class="small muted">${esc(BG100[it.g].d)}</span></td>
+     <td class="n">${bTxt100(c,r)}</td><td class="n">${bCur100(c,r)}</td><td class="n ${a>=1?'good':a<.5?'bad':'warn'}">${pct(a)}</td>
+     <td><div class="pills">${MBO_LV.map((l,i)=>`<button class="pickbtn" data-act="bmlv100" data-c="${c.id}" data-r="${r}" data-v="${i}" aria-pressed="${it.lv===i}">${l}</button>`).join('')}</div></td></tr>`}).join('')}</tbody></table></div></section>`}
+document.addEventListener('change',e=>{const el=e.target&&e.target.closest&&e.target.closest('[data-chg="bmbo100"]');if(!el)return;const c=cById(el.dataset.c),r=el.dataset.r,g=el.value;if(!c||!c.branches[r]||!BG100[g])return;
+  const it=bmboOf(c).items[r];if(it.g===g)return;const wk=absW()%52;it.g=g;it.base=BG100[g].get(c,c.branches[r],r);it.sc=wk<13?1:clamp((52-wk)/52,.25,1);logDec(c,`Obiettivo della filiale ${REG[r].name}: ${BG100[g].n.toLowerCase()}.`);save();render()});
+ACT.bmlv100=function(d){const c=cById(d.c);if(!c||!c.branches[d.r])return;bmboOf(c).items[d.r].lv=+d.v;save();render()};
+function bEval100(){const rows=[];let tot=0;for(const c of S.companies){const M=c.bmbo100;if(!M)continue;for(const r of Object.keys(M.items)){const b=c.branches&&c.branches[r];if(!b||!b.dir)continue;const a=bAch100(c,r),lv=M.items[r].lv,sal=b.dir.salary||80,bonus=sal*.12*Math.min(1.2,a)/1000;
+    if(bonus>0){inW(c.id,()=>spend(bonus));tot+=bonus}b.dir.morale=clamp(b.dir.morale+(a>=1?6+lv*2:a>=.6?1:-(4+lv*3)),0,100);rows.push(`${c.name} · Filiale ${REG[r].name} (${b.dir.name}): ${BG100[M.items[r].g].n.toLowerCase()}, raggiunto il ${pct(Math.min(1.3,a))}, bonus ${fmt(bonus)}.`)}}
+  if(rows.length)sendMail({kind:'info',from:'Segreteria',role:'Ufficio del CEO',cid:S.companies[0].id,subj:`Valutazione ${2027+yearOf()}: i direttori di filiale`,body:`Si è chiuso l'anno: ecco come sono andati i direttori di filiale rispetto ai loro obiettivi. I bonus sono già stati pagati (totale ${fmt(tot)}).\n\n${rows.join('\n')}\n\nGli obiettivi del nuovo anno si impostano nella scheda Andamento.`})}
+const _nextWeek100=nextWeek;
+nextWeek=function(){const y0=yearOf();if(absW()%52===51)try{for(const c of S.companies)bmboOf(c)}catch(e){}const ych=()=>yearOf()!==y0;
+  /* la valutazione usa i valori di fine anno: la faccio prima di cambiare anno */
+  if(absW()%52===51){try{bEval100()}catch(e){console.error(e)}}
+  const r=_nextWeek100();try{if(ych())for(const c of S.companies)bmboOf(c)}catch(e){console.error(e)}return r};
+/* in Andamento: tabelle per tutte le aziende nella vista di gruppo, e le filiali */
+const _vAnd100=vAnd99;
+vAnd99=function(){const h=_vAnd100();AND99=true;try{const grp=isGrp()||!multi();
+  if(grp){const tabs=S.companies.map(c=>mboFor100(c)+vBMBO100(c)).join('');return h.replace(/<section class="card stack"><h3 style="margin:0">Obiettivi dei direttori<\/h3>[\s\S]*?<\/section>/,()=>tabs)}
+  const c=selComp(),bm=vBMBO100(c);if(!bm)return h;const i=h.indexOf('<section class="card stack"><h3 style="margin:0">Margini anno per anno');return i>0?h.slice(0,i)+bm+h.slice(i):h+bm}finally{AND99=false}};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
