@@ -6618,7 +6618,7 @@ ACT.succset=function(d){const c=cById(d.c);if(!c)return;c.depts[d.k].succ=d.v||n
 function vSuccCover(c){const ks=DKEYS.filter(k=>c.depts[k].dir),ok=ks.filter(k=>succOf(c,k));if(!ks.length)return '';
   return `<p class="small ${ok.length<ks.length?'warn':'muted'}">Piani di successione: ${ok.length} reparti su ${ks.length} hanno un successore designato${ok.length<ks.length?` (mancano: ${ks.filter(k=>!succOf(c,k)).map(k=>DEPTS[k].n).join(', ')})`:''}. Si designano nella scheda di ogni direttore.</p>`}
 const _vPeople44=vPeople;
-vPeople=function(){const h=_vPeople44(),c=selComp();if(!c||UI.ptab&&UI.ptab!=='org')return h;const blk=vMBO(c)+(vSuccCover(c)?`<section class="card">${vSuccCover(c)}</section>`:'');const i=h.indexOf('<div class="subtabs">');return i>0?h.slice(0,i)+blk+h.slice(i):h+blk};
+vPeople=function(){const h=_vPeople44(),c=selComp();if(!c||UI.ptab&&!['org','reparti','organigramma'].includes(UI.ptab))return h;const blk=vMBO(c)+(vSuccCover(c)?`<section class="card">${vSuccCover(c)}</section>`:'');const i=h.indexOf('<div class="subtabs">');return i>0?h.slice(0,i)+blk+h.slice(i):h+blk};
 const _nextWeek44=nextWeek;
 nextWeek=function(){const y0=yearOf(),r=_nextWeek44();try{for(const c of S.companies){if(yearOf()!==y0)yearEval(c);mboOf(c)}
   for(const m of S.mail)if(m.kind==='yeareval'&&m.status==='open'&&absW()>m.deadline){m.status='done'}}catch(e){console.error(e)}save();return r};
@@ -9847,7 +9847,7 @@ function vExDir93(c){const L=exDirs93(c);if(!L.length)return '';const H=S.holdin
   return `<section class="card stack" style="gap:8px"><h3 style="margin:0">Ex direttori</h3><p class="small muted">Puoi richiamare un direttore che ha lasciato ${c?esc(c.name):'il gruppo'} negli ultimi due anni. Torna al suo posto con il morale ristabilito (se la funzione è di gruppo, come direttore di gruppo per tutte le aziende); chi occupa oggi il posto lascia l'incarico.</p>
    ${L.map(([n,a])=>{const cur=curOf(a.k);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(n)}</b> · ${esc(DEPTS[a.k].role)}${isGroupMode(a.k)?' di gruppo':''} · uscito il ${shortDate(a.left)}${a.why?` (${esc(a.why)})`:''}<br><span class="muted">${cur?`Oggi al suo posto: ${esc(cur.name)}`:'Posto vacante'}</span></span><button class="btn sm" data-act="exdir93" data-c="${c0.id}" data-n="${esc(n)}">Richiama</button></div>`}).join('')}</section>`}
 const _vPeople93=vPeople;
-vPeople=function(){const h=_vPeople93(),c=selComp();if(!c||UI.ptab&&UI.ptab!=='org')return h;return h+vExDir93(c)};
+vPeople=function(){const h=_vPeople93(),c=selComp();if(!c||UI.ptab&&!['org','reparti','organigramma'].includes(UI.ptab))return h;return h+vExDir93(c)};
 const _vGroupPeople94=vGroupPeople;
 vGroupPeople=function(){return _vGroupPeople94()+(S.holding?vExDir93(null):'')};
 ACT.exdir93=function(d){const c=cById(d.c);if(!c)return;const r=exDirBack93(c,d.n);if(!r)return;toast(`${r.p.name} è di nuovo ${r.role}${r.cur?`: ${r.cur.name} lascia l'incarico`:''}.`);save();render()};
@@ -9990,7 +9990,7 @@ function vTQ98(m){let h=mailHead(m);const el=((absW()%52)+1)/52;
   if(m.status!=='open')h+=`<p class="outcome small">${esc(m.out||'Colloqui chiusi.')}</p>`;return h}
 ACT.tq98=function(d){const m=S.mail.find(z=>z.id===d.m);if(!m||m.status!=='open')return;const i=+d.i,r=m.rows[i],c=r&&cById(r.cid);if(!c)return;const p=mboWho(c,r.k);
   if(!p||p.id!==r.pid){m.dec[i]='Non è più in questo ruolo.';save();render();return}const it=mboOf(c).items[r.k];
-  if(d.v==='chg'){UI.tab='persone';UI.ptab='org';UI.sel=c.id;UI.ctx=c.id;render();scrollTo(0,0);toast(`Scegli il nuovo obiettivo di ${p.name} nella tabella Obiettivi.`);return}
+  if(d.v==='chg'){UI.tab='persone';UI.ptab='reparti';UI.sel=c.id;UI.ctx=c.id;render();scrollTo(0,0);toast(`Scegli il nuovo obiettivo di ${p.name} nella tabella Obiettivi.`);return}
   if(d.v==='sup'){inW(c.id,()=>spend(r.cost));p.morale=clamp(p.morale+6,0,100);it.boost98=Math.min(.25,(it.boost98||0)+.08);m.dec[i]=`Sostegno dato (${fmt(r.cost)}): ${p.name} è più motivato e recupera terreno.`}
   else{const ok=p.morale>=55;p.morale=clamp(p.morale-6,0,100);it.boost98=Math.max(-.1,(it.boost98||0)+(ok?.05:-.03));m.dec[i]=ok?`${p.name} accetta la sfida e accelera, ma il morale cala.`:`${p.name} era già demotivato: la pressione peggiora le cose.`}
   logDec(c,`Colloquio con ${p.name}: ${m.dec[i]}`);if(m.rows.every((x,j)=>m.dec[j]))m.status='done';save();render()};
