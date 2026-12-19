@@ -10184,6 +10184,17 @@ function clRiep(sid,k){const s=slotIdx().slots.find(x=>x.id===sid);if(!s)return 
   const m=(s.manual||[]).find(x=>x.k===k);if(!m)return null;
   return {nome:m.name||'Salvataggio',r:{tipo:'manuale',sid,k,ceo:s.ceo||'',m}}}
 
+/* posizione nel tempo di un salvataggio ("T3 2034", settimana 2): serve a tenere sempre la copia più avanti */
+function clPos(a){if(!a||!a.q)return -1;const m=/T(\d)\s+(\d{4})/.exec(a.q);if(!m)return -1;return ((+m[2])*4+(+m[1]))*13+(+a.wk||0)}
+function clAhead(loc,cloud){const a=clPos(loc),b=clPos(cloud);return a>=0&&b>=0&&a>b}
+function clConfInfo(){const c=CL.conflict;if(!c)return '';const p=clKey(c.key),me=p&&clRiep(p.sid,p.k),a=me&&me.r,b=c.rc;if(!a||!b||!a.q||!b.q)return '';
+  const pa=clPos(a),pb=clPos(b),txt=x=>`${x.q}, settimana ${x.wk}`;
+  return `<p><b>Questa versione:</b> ${txt(a)}${pa>pb?' <span class="pill good">più avanti</span>':''}<br><b>Altro dispositivo:</b> ${txt(b)}${pb>pa?' <span class="pill good">più avanti</span>':''}</p>`}
+/* quando lasci la pagina o passi a un'altra app, invio subito il salvataggio */
+const clNow=()=>{try{if(CL.phase==='ready'&&CL.pend.size&&!CL.busy){clearTimeout(CL.timer);clFlush()}}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')clNow()});
+addEventListener('pagehide',clNow);
+
 /* ---------- indicatore di salvataggio ---------- */
 function clSt(st){CL.st=st;clPaint()}
 function clPaint(){let el=document.getElementById('clst');
@@ -10194,7 +10205,7 @@ function clPaint(){let el=document.getElementById('clst');
   let cf=document.getElementById('clconf');
   if(CL.conflict){if(!cf){cf=document.createElement('div');cf.id='clconf';document.body.appendChild(cf)}
     cf.innerHTML=`<div class="scrim"><div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="clc-t"><h2 id="clc-t">Partita salvata da un altro dispositivo</h2>
-     <p>Questa partita è stata salvata anche da un altro dispositivo (o da un'altra scheda) dopo che l'hai aperta qui. Quale versione vuoi tenere?</p>
+     <p>Questa partita è stata salvata anche da un altro dispositivo (o da un'altra scheda) dopo che l'hai aperta qui. Quale versione vuoi tenere?</p>${clConfInfo()}
      <div class="row"><button class="btn primary" data-clc="mine">Tieni questa versione</button><button class="btn" data-clc="theirs">Usa quella dell'altro dispositivo</button></div>
      <p class="small muted">La versione che non scegli viene persa.</p></div></div>`}
   else if(cf)cf.remove()}
@@ -10215,7 +10226,7 @@ async function clFlush(){if(CL.busy||CL.phase!=='ready'){if(CL.busy)clSchedule(1
       try{let row=CL.rows[key];
         if(row){const res=await CL.db.salvaPartita(row.id,json,info.r,row.u,info.nome!==row.nome?info.nome:null);
           if(res.ok){row.u=res.updated_at;row.nome=info.nome}
-          else if(res.conflitto){CL.conflict={key,u:res.cloud.updated_at};continue}
+          else if(res.conflitto){CL.conflict={key,u:res.cloud.updated_at,rc:res.cloud.riepilogo||null};continue}
           else if(res.mancante){delete CL.rows[key];row=null}}
         if(!row){const d=await CL.db.creaPartita(info.nome,json,info.r);CL.rows[key]={id:d.id,u:d.updated_at,nome:info.nome}}
         CL.pend.delete(key)}
@@ -10256,7 +10267,7 @@ async function clSync(quiet){const uid=CL.user.id,owner=clGet('ceo-cloud-owner')
     CL.rows[key]={id:r.id,u:r.updated_at,nome:r.nome};
     const myMans=mans.filter(m=>m.riepilogo.sid===sid);
     myMans.forEach(m=>{CL.rows[skey(sid,m.riepilogo.k)]={id:m.id,u:m.updated_at,nome:m.nome}});
-    if(loc&&keysOf(loc).some(k=>CL.pend.has(k))){/* modifiche fatte qui e non ancora inviate: vince la copia del dispositivo */
+    const ahead=loc&&clAhead(loc.auto,r.riepilogo);if(ahead)CL.pend.add(key);if(loc&&(ahead||keysOf(loc).some(k=>CL.pend.has(k)))){/* modifiche fatte qui e non ancora inviate: vince la copia del dispositivo */
       for(const m of myMans){const k=skey(sid,m.riepilogo.k);if(!LS.has(k)&&!CL.pend.has(k)){await getRow(m,k);if(!(loc.manual||[]).some(x=>x.k===m.riepilogo.k))(loc.manual=loc.manual||[]).push(m.riepilogo.m)}}
       out.slots.push({...loc,nome:loc.nome||r.nome});continue}
     await getRow(r,key);
