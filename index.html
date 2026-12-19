@@ -2158,7 +2158,7 @@ function vPersonModal(c,x){
      <label class="fld" for="pbonus">Bonus annuale legato agli obiettivi<select class="sm" id="pbonus" data-pbonus="${c.id}|${p.id}">${[0,5,10,15,20].map(v=>`<option value="${v}" ${p.bonusPct===v?'selected':''}>${v}% dello stipendio</option>`).join('')}</select></label>
     </div>
    </div>
-   ${conf?`<div class="inline-confirm small">Licenzi ${esc(p.name)}? Buonuscita ${fmt(p.salary*.5/1000)}, il team ne risente. <button class="btn sm danger" data-act="pfire" data-c="${c.id}" data-p="${p.id}">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:
+   ${conf?`<div class="inline-confirm small">Licenzi ${esc(p.name)}? Buonuscita ${fmt(fireCost105(p))}, il team ne risente e c'è il rischio di una causa di lavoro. <button class="btn sm danger" data-act="pfire" data-c="${c.id}" data-p="${p.id}">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:
    `<div class="btn-row"><button class="btn sm" data-act="pbonus" data-c="${c.id}" data-p="${p.id}" ${S.cash<bc?'disabled':''}>Premio una tantum ${fmt(bc)}</button>
      <button class="btn sm" data-act="praise" data-c="${c.id}" data-p="${p.id}">Aumento del 10%</button>
      ${canPromote(c,x)?`<button class="btn sm primary" data-act="ppromote" data-c="${c.id}" data-p="${p.id}">Promuovi a ${p.lv==='col'?'manager':'direttore'}</button>`:''}
@@ -3021,7 +3021,7 @@ function vPersonModal(c,x){
     <div class="stack" style="gap:8px"><h4>Benefit personali</h4>
      ${Object.entries(IND_BEN).map(([k,b])=>`<label class="chk" for="pb-${k}"><input type="checkbox" id="pb-${k}" data-pben="${c.id}|${p.id}|${k}" ${p.ben.includes(k)?'checked':''}><span>${b.n} · ${b.cost?fmtSal(b.cost)+'/anno':'nessun costo'}${p.wants.includes(k)?' <span class="pill brass">Lo desidera</span>':''}</span></label>`).join('')}
      <label class="fld" for="pbonus">Bonus annuale legato agli obiettivi<select class="sm" id="pbonus" data-pbonus="${c.id}|${p.id}">${[0,5,10,15,20].map(v=>`<option value="${v}" ${p.bonusPct===v?'selected':''}>${v}% dello stipendio</option>`).join('')}</select></label></div></div>
-   ${conf?`<div class="inline-confirm small">Licenzi ${esc(p.name)}? Buonuscita ${fmt(p.salary*.5/1000)}, il team ne risente. <button class="btn sm danger" data-act="pfire" data-c="${c.id}" data-p="${p.id}">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:
+   ${conf?`<div class="inline-confirm small">Licenzi ${esc(p.name)}? Buonuscita ${fmt(fireCost105(p))}, il team ne risente e c'è il rischio di una causa di lavoro. <button class="btn sm danger" data-act="pfire" data-c="${c.id}" data-p="${p.id}">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:
    `<div class="btn-row"><button class="btn sm" data-act="pbonus" data-c="${c.id}" data-p="${p.id}" ${S.cash<bc?'disabled':''}>Premio una tantum ${fmt(bc)}</button><button class="btn sm" data-act="praise" data-c="${c.id}" data-p="${p.id}">Aumento del 10%</button>
      ${!x.br&&canPromote(c,x)?`<button class="btn sm primary" data-act="ppromote" data-c="${c.id}" data-p="${p.id}">Promuovi a ${p.lv==='col'?'manager':'direttore'}</button>`:''}<button class="btn sm danger" data-act="askfire" data-p="${p.id}">Licenzia</button></div>`}
    <div class="row"><button class="btn ghost" data-act="closemodal">Chiudi</button></div></div></div>`}
@@ -3582,7 +3582,7 @@ function hrWeek(c){const w=absW();for(const r of c.hreqs||[]){
     const doubt=(r.why==='prod'&&r.k==='ops'&&util<.92&&r.n>sug)||(r.why!=='peak'&&r.why!=='proj'&&r.n>sug+Math.max(3,ideal*.25));
     if(doubt){r.status='wait';r.sug=sug;const m=sendMail({kind:'hreq',from:d.name,role:`${DEPTS[dk].role}, ${c.name}`,cid:c.id,subj:`Re: richiesta di ${r.n} persone per ${DEPTS[r.k].n}`,status:'open',rid:r.id,deadline:w+2,
       body:`Ho analizzato la sua richiesta di ${r.n} persone (${TEMP[r.type].n.toLowerCase()}) per ${DEPTS[r.k].n}.\n\nPrima di procedere le segnalo un dubbio: ${r.k==='ops'?`oggi usiamo il ${pct(util)} della capacità produttiva`:`oggi il reparto ha ${c.depts[r.k].size} persone su circa ${Math.round(ideal)} necessarie`}. Secondo i miei calcoli ne bastano ${sug||'nessuna'}${sug?'':': rischiamo di avere persone senza lavoro da fare'}.\n\nCome vuole che proceda?`})}
-    else{r.status='plan';r.due=w+({perm:4,det:3,int:1,stage:3}[r.type])-(d.skill>=65?1:0);sendMail({kind:'info',from:d.name,role:`${DEPTS[dk].role}, ${c.name}`,cid:c.id,subj:`Re: richiesta di ${r.n} persone per ${DEPTS[r.k].n}`,body:`Ricevuto. ${r.why==='prod'?'Ha ragione, la produzione ne ha bisogno. ':''}Mi occupo io della selezione: ${r.n} ${r.n>1?'persone':'persona'} (${TEMP[r.type].n.toLowerCase()}) in ${DEPTS[r.k].n} entro il ${shortDate(r.due)}. Costo previsto ${fmt(r.n*SECTORS[c.sector].empCost*TEMP[r.type].cost)} all'anno.`})}}
+    else{r.status='plan';r.due=w+(lead105(r.type))-(d.skill>=65?1:0);sendMail({kind:'info',from:d.name,role:`${DEPTS[dk].role}, ${c.name}`,cid:c.id,subj:`Re: richiesta di ${r.n} persone per ${DEPTS[r.k].n}`,body:`Ricevuto. ${r.why==='prod'?'Ha ragione, la produzione ne ha bisogno. ':''}Mi occupo io della selezione: ${r.n} ${r.n>1?'persone':'persona'} (${TEMP[r.type].n.toLowerCase()}) in ${DEPTS[r.k].n} entro il ${shortDate(r.due)}. Costo previsto ${fmt(r.n*SECTORS[c.sector].empCost*TEMP[r.type].cost)} all'anno.`})}}
   else if(r.status==='blocked'&&(c.depts[r.k].dir||c.depts.hr.dir)){r.status='asked';r.w=w-1}
   else if(r.status==='plan'&&w>=r.due){r.status='done';addStaff(c,r.k,r.n,r.type);const d=c.depts[r.k].dir||c.depts.hr.dir;
     sendMail({kind:'info',from:d?d.name:'Ufficio del personale',role:d?DEPTS[c.depts[r.k].dir?r.k:'hr'].role:c.name,cid:c.id,subj:`Inserite ${r.n} persone in ${DEPTS[r.k].n}`,body:`Come mi aveva chiesto, ${r.type==='int'||r.type==='stage'||r.type==='det'?'da questa settimana iniziano':'sono entrate in azienda'} ${r.n} ${r.n>1?'persone':'persona'} (${TEMP[r.type].n.toLowerCase()}) in ${DEPTS[r.k].n}.`});logDec(c,`Inserite ${r.n} persone in ${DEPTS[r.k].n} (${TEMP[r.type].n.toLowerCase()}).`)}}}
@@ -3652,7 +3652,7 @@ Object.assign(ACT,{
   hrask(){const c=selComp(),f=UI.hr;if(!f)return;const n=clamp(Math.round(+f.n||0),1,Math.max(60,Math.round(c.employees*.6)));c.hreqs=c.hreqs||[];c.hreqs.push({id:'r'+uid(),k:f.k,n,type:f.type,why:f.why,w:absW(),status:'asked'});
     logDec(c,`Chiesto a ${DEPTS[f.k].n} di inserire ${n} persone (${TEMP[f.type].n.toLowerCase()}): ${HR_WHY[f.why].toLowerCase()}.`);save();toast('Richiesta inviata: il direttore risponde la prossima settimana.')},
   hrans(d){const m=S.mail.find(x=>x.id===d.m),c=m&&cById(m.cid),r=c&&(c.hreqs||[]).find(x=>x.id===m.rid);if(!m||!r||m.status!=='open')return;
-    if(d.v==='no'){r.status='no';m.out='Richiesta annullata.'}else{if(d.v==='sug')r.n=r.sug;r.status='plan';r.due=absW()+({perm:4,det:3,int:1,stage:3}[r.type]);m.out=`Confermato: ${r.n} persone entro il ${shortDate(r.due)}.`;if(d.v==='all'){const dd=c.depts[r.k].dir;if(dd)dd.morale=clamp(dd.morale-3,0,100)}}
+    if(d.v==='no'){r.status='no';m.out='Richiesta annullata.'}else{if(d.v==='sug')r.n=r.sug;r.status='plan';r.due=absW()+(lead105(r.type));m.out=`Confermato: ${r.n} persone entro il ${shortDate(r.due)}.`;if(d.v==='all'){const dd=c.depts[r.k].dir;if(dd)dd.morale=clamp(dd.morale-3,0,100)}}
     m.status='done';logDec(c,m.out);save();render()},
   goto(d){if(d.c&&cById(d.c)){UI.sel=d.c;UI.ctx=d.c}UI.tab=d.v;UI.modal=null;render();scrollTo(0,0)}});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset)return;
@@ -6056,7 +6056,7 @@ function vLayoff(c){const f=UI.lo&&UI.lo.cid===c.id?UI.lo:(UI.lo={cid:c.id,type:
     ${row('Morale aziendale',Math.round(c.morale),Math.round(clamp(c.morale-mor,0,100)),mor>.5?false:null)}
    </tbody></table></div>
    ${f.type==='perm'&&f.n/c.employees>.05?'<p class="small warn">Sono più del 5% dei dipendenti: i sindacati protesteranno e la notizia uscirà sui giornali.</p>':''}
-   ${UI.confirm==='lo'?`<div class="inline-confirm small">Confermi? ${f.n} ${LO_T[f.type].n.toLowerCase()} lasciano la produzione${f.type==='cig'?' per tre mesi':''}. <button class="btn sm danger" data-act="lodo">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:`<div><button class="btn sm danger" data-act="loask" ${S.cash<cost?'disabled':''}>Lascia a casa ${f.n} ${f.n>1?'persone':'persona'}</button></div>`}`:''}</section>`}
+   ${UI.confirm==='lo'?`<div class="inline-confirm small">Confermi? ${f.n} ${LO_T[f.type].n.toLowerCase()} lasciano la produzione${f.type==='cig'?' per tre mesi':''}. ${f.type==='perm'?proc105Note(f.n):''} <button class="btn sm danger" data-act="lodo">Conferma</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:`<div><button class="btn sm danger" data-act="loask" ${S.cash<cost?'disabled':''}>Lascia a casa ${f.n} ${f.n>1?'persone':'persona'}</button></div>`}`:''}</section>`}
 Object.assign(ACT,{
   loset(d){const f=UI.lo;if(!f)return;f[d.k]=d.v;f.n=0;UI.confirm=null;render()},
   loask(){UI.confirm='lo';render()},
@@ -9885,7 +9885,7 @@ gmEvDo89=function(m){const r=_gmEvDo96(m);try{if(m&&m.status==='done')m.dg95p=tr
 const _vMailBody96=vMailBody;
 vMailBody=function(m){let h=_vMailBody96(m);
   if(m&&m.kind==='dig92'&&(m.dec||[]).length){const L=m.dec.map(id=>S.mail.find(x=>x.id===id)).filter(Boolean);
-    h+=`<h4 style="margin:12px 0 4px">Decisioni prese per te (DG e automatiche)</h4><div class="stack" style="gap:6px">${L.map(x=>{const c=x.cid&&cById(x.cid);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${c?`<b>${esc(c.name)}</b> · `:''}${esc(x.subj||'')}<br><span class="muted">${esc(x.by||'Il DG')} ha scelto: «${esc(x.choice||'—')}»${x.out?`. ${esc(String(x.out).slice(0,160))}`:''}</span></span><button class="btn sm" data-act="msel" data-v="${x.id}">Apri</button></div>`}).join('')}</div>`}
+    h+=`<h4 style="margin:12px 0 4px">Decisioni prese per te (direttori, DG e automatiche)</h4><div class="stack" style="gap:6px">${L.map(x=>{const c=x.cid&&cById(x.cid);return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${c?`<b>${esc(c.name)}</b> · `:''}${esc(x.subj||'')}<br><span class="muted">${esc(x.by||'Il DG')} ha scelto: «${esc(x.choice||'—')}»${x.out?`. ${esc(String(x.out).slice(0,160))}`:''}</span></span><button class="btn sm" data-act="msel" data-v="${x.id}">Apri</button></div>`}).join('')}</div>`}
   return h.replace('decide entro la prossima settimana e te lo riporta nel resoconto.','decide entro la prossima settimana: trovi l\'esito nel riepilogo della settimana.')};
 const _migrate95=migrateState;
 migrateState=function(s){_migrate95(s);try{if(s===S&&S.phase==='game')fix95Stale()}catch(e){console.error(e)}};
@@ -10218,7 +10218,7 @@ function vOpsFc101(m){let h=mailHead(m);if(m.status==='open')h+=`<div class="sta
 ACT.opsfc101=function(d){const m=S.mail.find(x=>x.id===d.m),c=m&&cById(m.cid);if(!m||!c||m.status!=='open')return;
   if(d.v==='no'){m.status='done';m.out='Per ora non si assume. Operation tornerà a scriverle se la situazione peggiora.';save();render();return}
   let t,n;if(d.v==='own'){const el=document.getElementById('ofc-'+m.id);n=clamp(Math.round(+(el&&el.value)||m.n),1,Math.max(60,m.n*4));t='perm'}else{const o=m.opts[+d.v];t=o[0];n=o[1]}
-  const due=absW()+({perm:4,det:3,int:1,stage:3}[t]);c.hreqs=c.hreqs||[];c.hreqs.push({id:'r'+uid(),k:'ops',n,type:t,why:'prod',w:absW(),status:'plan',due,who:m.from});
+  const due=absW()+(lead105(t));c.hreqs=c.hreqs||[];c.hreqs.push({id:'r'+uid(),k:'ops',n,type:t,why:'prod',w:absW(),status:'plan',due,who:m.from});
   c.hcLock101=absW()+26;m.status='done';m.out=`Confermato: ${n} persone (${TEMP[t].n.toLowerCase()}) in ${DEPTS.ops.n} entro il ${shortDate(due)}. Per sei mesi nessuno proporrà di ridurre l'organico.`;logDec(c,m.out);save();render()};
 /* le richieste fatte dal CEO non vengono annullate dai tagli del DG nei sei mesi successivi */
 const _hrask101=ACT.hrask;ACT.hrask=function(d,el){const c=selComp();const r=_hrask101(d,el);try{if(c)c.hcLock101=absW()+26}catch(e){}return r};
@@ -10305,7 +10305,7 @@ ACT.patrent103=function(d){const a=pat103().find(x=>x.id===d.v);if(!a||!PATI103[
 function vPat103(){const L=pat103(),val=patVal103(),liq=S.wealth||0,P=S.patY103&&S.patY103.y===yearOf()?S.patY103:{inc:0,cost:0};
   const rentY=L.reduce((a,x)=>a+(x.rent?x.val*PATI103[x.k].y:0),0),costY=L.reduce((a,x)=>a+x.val*PATI103[x.k].up,0);
   const T=(l,v,s,cls)=>`<div class="tile"><small>${l}</small><span class="v ${cls||''}">${v}</span>${s?`<span class="small muted">${s}</span>`:''}</div>`;
-  const mine=L.length?`<div class="tbl-wrap"><table><thead><tr><th>Bene</th><th class="n">Pagato</th><th class="n">Vale oggi</th><th class="n">Costi l'anno</th><th class="n">Affitto l'anno</th><th></th></tr></thead><tbody>${L.map(a=>{const D=PATI103[a.k];return `<tr><td>${PAT103[D.cat].ico} ${esc(D.n)}<br><span class="small muted">dal ${shortDate(a.since)}${a.rent?' · <b>affittato</b>':''}</span></td><td class="n">${fmt(a.buy)}</td><td class="n ${a.val>=a.buy?'good':'bad'}">${fmt(a.val)}</td><td class="n">${fmt(a.val*D.up)}</td><td class="n">${a.rent?fmt(a.val*D.y):'—'}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${D.y?`<button class="btn sm" data-act="patrent103" data-v="${a.id}">${a.rent?'Riprendilo':'Affittalo'}</button>`:''}<button class="btn sm ghost" data-act="patsell103" data-v="${a.id}">Vendi (${fmt(a.val*.95)})</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Non possiedi ancora nulla. Qui sotto trovi cosa puoi comprare con il tuo patrimonio.</p>';
+  const mine=L.length?`<div class="tbl-wrap"><table><thead><tr><th>Bene</th><th class="n">Pagato</th><th class="n">Vale oggi</th><th class="n">Costi l'anno</th><th class="n">Affitto l'anno</th><th></th></tr></thead><tbody>${L.map(a=>{const D=PATI103[a.k];return `<tr><td>${PAT103[D.cat].ico} ${esc(D.n)}<br><span class="small muted">dal ${shortDate(a.since)}${a.rent?' · <b>affittato</b>':''}</span></td><td class="n">${fmt(a.buy)}</td><td class="n ${a.val>=a.buy?'good':'bad'}">${fmt(a.val)}</td><td class="n">${fmt(a.val*D.up)}</td><td class="n">${a.rent?fmt(a.val*D.y):'—'}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${D.y?`<button class="btn sm" data-act="patrent103" data-v="${a.id}">${a.rent?'Riprendilo':(D.cat==='passioni'?'Fallo rendere':'Affittalo')}</button>`:''}<button class="btn sm ghost" data-act="patsell103" data-v="${a.id}">Vendi (${fmt(a.val*.95)})</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Non possiedi ancora nulla. Qui sotto trovi cosa puoi comprare con il tuo patrimonio.</p>';
   const shop=Object.entries(PAT103).map(([cat,C])=>`<details class="stack"><summary><b>${C.ico} ${C.n}</b></summary><div class="stack" style="gap:6px;margin-top:6px">${C.L.map(([id,n,p,up,app,y])=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(n)}</b><br><span class="muted">${fmt(p)} · costi ${pct(up,1)} l'anno · ${app>=0?'si rivaluta':'si svaluta'} del ${pct(Math.abs(app))} l'anno${y?` · se affittato rende il ${pct(y,1)}`:''}</span></span><button class="btn sm ${liq>=p?'primary':''}" data-act="patbuy103" data-v="${id}" ${liq>=p?'':'disabled'}>Compra</button></div>`).join('')}</div></details>`).join('');
   const H=S.hist103||[];
   return `<div><p class="eyebrow">Patrimonio · ${esc(S.ceo.first)} ${esc(S.ceo.last)}</p><h2>Il tuo patrimonio personale</h2></div>
@@ -10397,6 +10397,255 @@ const _migrate104=migrateState;
 migrateState=function(s){const r=_migrate104.apply(this,arguments);try{const X=s||S;if(X&&X.companies&&!X.fix104d){X.fix104d=true;for(const c of X.companies)delete c.dem102}}catch(e){console.error(e)}return r};
 const _nextWeek104=nextWeek;
 nextWeek=function(){const r=_nextWeek104();try{if(S.phase==='game')expire104()}catch(e){console.error(e)}return r};
+
+/* ===== v105: assumere e licenziare costa fatica, tempo e soldi ===== */
+const HD105=()=>({facile:.6,normale:1,difficile:1.4})[S&&S.diff||'normale']||1;
+function lead105(t){const d=S&&S.diff||'normale',x={facile:0,normale:2,difficile:4}[d]||0;return ({perm:4+x,det:3+Math.ceil(x/2),int:1+(x?1:0),stage:3+Math.ceil(x/2)})[t]||4}
+function fireCost105(p){return p.salary/1000*({dir:1.2,mgr:.9}[p.lv]||.6)*HD105()}
+const procMin105=()=>(S.diff||'normale')==='facile'?15:5;
+const procWk105=()=>({facile:3,normale:7,difficile:10})[S.diff||'normale'];
+function proc105Note(n){return n>=procMin105()?`<b>Con ${procMin105()} o più persone parte la procedura con i sindacati: le uscite arrivano dopo circa ${procWk105()} settimane, e nel frattempo gli stipendi si pagano.</b>`:''}
+/* costi in più: selezione e formazione per chi entra, buonuscite e morale per chi esce */
+const _applyHire105=applyHire;
+applyHire=function(c,n,k,silent){const sec=SECTORS[c.sector],before=c.employees;const r=_applyHire105.apply(this,arguments);
+  try{if(S.phase==='game'){if(n>0){const x=n*sec.empCost*.12*HD105();S.cash-=x;c.q.oneOff=(c.q.oneOff||0)+x}
+    else if(n<0){const f=Math.max(0,before-c.employees),x=f*sec.empCost*.35*HD105();S.cash-=x;c.q.oneOff=(c.q.oneOff||0)+x;c.morale=clamp(c.morale-f/Math.max(1,before)*40*HD105(),0,100)}}}catch(e){console.error(e)}return r};
+/* licenziare una persona: buonuscita più alta e rischio di causa */
+const _pfire105=ACT.pfire;
+ACT.pfire=function(d,el){const x=fp(d);if(!x)return _pfire105(d,el);const p=x.p,extra=Math.max(0,fireCost105(p)-p.salary*.5/1000),c=x.c;const r=_pfire105(d,el);
+  try{inW(c.id,()=>spend(extra));for(const k of DKEYS)c.depts[k].morale=clamp(c.depts[k].morale-(p.lv==='dir'?3:1)*HD105(),0,100);
+    if(Math.random()<.22*HD105()){c.suit105=c.suit105||[];c.suit105.push({n:p.name,w:absW()+6+Math.floor(Math.random()*8),x:p.salary/1000*rnd(.4,1)})}save();render()}catch(e){console.error(e)}return r};
+function suit105Week(c){if(!c.suit105||!c.suit105.length)return;const w=absW(),due=c.suit105.filter(s=>s.w<=w);if(!due.length)return;c.suit105=c.suit105.filter(s=>s.w>w);
+  for(const s of due){const lose=Math.random()<.55;if(lose)inW(c.id,()=>spend(s.x));sendMail({kind:'info',from:'Ufficio legale',role:c.name,cid:c.id,subj:`Causa di lavoro: ${s.n}`,body:lose?`${s.n} ha fatto causa per il licenziamento e il giudice gli ha dato ragione: paghiamo ${fmt(s.x)} tra risarcimento e spese legali.`:`${s.n} ha fatto causa per il licenziamento, ma il giudice ci ha dato ragione. Restano solo le spese legali, già comprese.`})}}
+/* selezione: tempi più lunghi e non sempre si trovano tutte le persone subito */
+const _hrWeek105=hrWeek;
+hrWeek=function(c){const w=absW(),split=[];
+  try{const hr=c.depts.hr.dir;for(const r of c.hreqs||[]){if(r.status!=='plan'||w<r.due||r.p105||r.n<4||r.type==='int')continue;r.p105=1;
+      const fill=clamp(.5+S.rep/200+(hr?hr.skill:40)/300-(HD105()-1)*.3+rnd(-.12,.12),.4,1);const got=Math.max(1,Math.round(r.n*fill));
+      if(got<r.n){split.push({r,rest:r.n-got});r.n=got}}}catch(e){console.error(e)}
+  const out=_hrWeek105(c);
+  for(const {r,rest} of split){const due=w+3+Math.round(2*HD105());c.hreqs.push({id:'r'+uid(),k:r.k,n:rest,type:r.type,why:r.why,w,status:'plan',due,p105:1,who:r.who});
+    sendMail({kind:'info',from:r.who||'Ufficio del personale',role:`${DEPTS[r.k].n}, ${c.name}`,cid:c.id,subj:`Selezione: mancano ancora ${rest} persone per ${DEPTS[r.k].n}`,body:`Siamo riusciti a trovare ${r.n} persone su ${r.n+rest}: il mercato del lavoro è difficile e i profili giusti scarseggiano. Continuiamo a cercare: le altre ${rest} dovrebbero arrivare entro il ${shortDate(due)}.`})}
+  try{suit105Week(c)}catch(e){console.error(e)}return out};
+/* licenziamenti collettivi: procedura con i sindacati */
+const _lodo105=ACT.lodo;
+ACT.lodo=function(d,el){const c=selComp(),f=UI.lo;if(!c||!f||f.type!=='perm'||f.go105||!f.n)return _lodo105(d,el);const n=Math.min(f.n,loAvail(c,'perm'));if(n<procMin105())return _lodo105(d,el);
+  const id='l'+uid(),wk=procWk105();c.lop105=c.lop105||[];c.lop105.push({id,n,due:absW()+wk,w:absW()});
+  sendMail({kind:'union105',lid:id,cid:c.id,status:'open',deadline:absW()+2,from:'Rappresentanze sindacali (RSU)',role:c.name,subj:`Licenziamento di ${n} persone: i sindacati chiedono un incontro`,
+    body:`Abbiamo ricevuto la comunicazione di avvio della procedura per ${n} licenziamenti in produzione. La legge prevede un confronto: le uscite potranno avvenire tra circa ${wk} settimane.\n\nI lavoratori sono preoccupati. Come vuole affrontare la trattativa?`});
+  logDec(c,`Avviata la procedura con i sindacati per ${n} uscite in produzione.`);UI.confirm=null;f.n=0;save();render();toast('Procedura avviata: rispondi ai sindacati nella posta.')};
+function vUnion105(m){const c=cById(m.cid),P=c&&(c.lop105||[]).find(x=>x.id===m.lid);let h=mailHead(m);if(m.status!=='open'||!P)return h+`<p class="outcome small">${esc(m.out||'')}</p>`;
+  const inc=P.n*SECTORS[c.sector].empCost*c.wage*.5*HD105();
+  return h+`<div class="stack" style="gap:6px"><button class="opt" data-act="union105" data-m="${m.id}" data-v="inc" ${wGet(c.id)<inc?'disabled':''}><b>Offri incentivi all'uscita · ${fmt(inc)}</b><span>Escono volontari con una somma in più: niente scioperi, procedura più breve, morale meno colpito.</span></button>
+   <button class="opt" data-act="union105" data-m="${m.id}" data-v="hard"><b>Tieni la linea</b><span>Nessun costo in più, ma è probabile uno sciopero che ferma una parte della produzione per due settimane. Reputazione in calo.</span></button>
+   <button class="opt" data-act="union105" data-m="${m.id}" data-v="stop"><b>Ritira i licenziamenti</b><span>Nessuno esce. Il personale tira un sospiro di sollievo.</span></button></div><p class="small warn">Senza risposta entro il ${shortDate(m.deadline)}, si tiene la linea.</p>`}
+ACT.union105=function(d){const m=S.mail.find(z=>z.id===d.m),c=m&&cById(m.cid);if(!m||!c||m.status!=='open')return;const P=(c.lop105||[]).find(x=>x.id===m.lid);if(!P){m.status='done';render();return}
+  if(d.v==='inc'){const inc=P.n*SECTORS[c.sector].empCost*c.wage*.5*HD105();inW(c.id,()=>spend(inc));P.due=Math.max(absW()+1,P.due-3);P.soft=true;m.out=`Accordo raggiunto con gli incentivi (${fmt(inc)}): le ${P.n} uscite saranno volontarie, entro il ${shortDate(P.due)}.`}
+  else if(d.v==='stop'){c.lop105=c.lop105.filter(x=>x!==P);c.morale=clamp(c.morale+3,0,100);c.depts.ops.morale=clamp(c.depts.ops.morale+6,0,100);m.out='Licenziamenti ritirati: nessuno esce.'}
+  else{S.rep=clamp(S.rep-2*HD105(),0,100);c.morale=clamp(c.morale-4,0,100);if(Math.random()<.4+.25*HD105()){c.strike105=absW()+2;addNews(`Sciopero a ${c.name} contro i licenziamenti.`,'bad');m.out=`Nessun accordo: i lavoratori scioperano per due settimane e la produzione rallenta. Le uscite restano previste per il ${shortDate(P.due)}.`}else m.out=`Nessun accordo, ma niente sciopero. Le uscite restano previste per il ${shortDate(P.due)}.`}
+  m.status='done';logDec(c,m.out);save();render()};
+const _vMailBody105=vMailBody;vMailBody=function(m){return m.kind==='union105'?vUnion105(m):_vMailBody105(m)};
+const _mCat105=mCat;mCat=function(m){return m.kind==='union105'?'persone':_mCat105(m)};
+function lop105Week(c){const w=absW();for(const m of S.mail)if(m.kind==='union105'&&m.status==='open'&&m.cid===c.id&&w>=m.deadline)quiet104(()=>ACT.union105({m:m.id,v:'hard'}));
+  for(const P of (c.lop105||[]).filter(x=>x.due<=w)){c.lop105=c.lop105.filter(x=>x!==P);const sv={sel:UI.sel,ctx:UI.ctx,lo:UI.lo},e0=c.employees,mor=c.morale;UI.sel=c.id;UI.ctx=c.id;UI.lo={type:'perm',n:P.n,go105:true};
+    quiet104(()=>_lodo105());UI.sel=sv.sel;UI.ctx=sv.ctx;UI.lo=sv.lo;if(P.soft)c.morale=clamp(Math.max(c.morale,mor-2),0,100);const gone=Math.max(0,e0-c.employees);
+    sendMail({kind:'info',from:'Ufficio del personale',role:c.name,cid:c.id,subj:`Procedura conclusa: escono ${gone} persone`,body:`La procedura con i sindacati si è conclusa: ${gone} persone lasciano la produzione questa settimana${P.soft?' con gli incentivi concordati':''}.`})}}
+const _compute105=compute;
+compute=function(c){const r=_compute105(c);try{if(r&&c&&c.strike105>absW()){const f=.65,dr=r.rev*(1-f),dv=(r.varC||0)*(1-f);r.rev-=dr;r.varC-=dv;r.ebitda-=dr-dv;if(r.sold)r.sold*=f}}catch(e){}return r};
+const _nextWeek105=nextWeek;
+nextWeek=function(){const r=_nextWeek105();try{if(S.phase==='game')for(const c of S.companies)lop105Week(c)}catch(e){console.error(e)}return r};
+
+/* ===== v106: i direttori decidono da soli le cose di routine ===== */
+const DEL106={prop:{n:'Proposte dei direttori',d:'Le approvano da soli se costano poco rispetto ai ricavi dell\'azienda e la cassa basta.'},
+ people:{n:'Personale di routine',d:'Malattie, part-time, trasferimenti, richieste di assunzione e avvisi di Operation: decide il direttore del personale o di Operation.'},
+ ops:{n:'Produzione e fornitori',d:'Picchi stagionali, capacità satura, crisi dei fornitori: decide il direttore Operation.'},
+ pr:{n:'Stampa e inviti',d:'Risposte alla stampa e inviti a eventi: decide il direttore Marketing, con toni prudenti.'},
+ dg:{n:'Nomine proposte dai DG',d:'Quando un direttore generale propone un direttore, la nomina passa senza chiederti.'}};
+const DELP106=[[0,'Mai'],[.005,'Fino allo 0,5% dei ricavi'],[.01,'Fino all\'1%'],[.02,'Fino al 2%'],[.05,'Fino al 5%']];
+function del106(){return S.del106||(S.del106={prop:.02,people:true,ops:true,pr:true,dg:true})}
+function dirOf106(c,keys){for(const k of keys){const d=c.depts[k]&&c.depts[k].dir;if(d)return d}return null}
+function delDo106(m){const D=del106(),c=cById(m.cid);if(!c)return;let who=null,v=null,act=null,lab='';
+  if(m.kind==='pr72'&&D.prop>0){const lim=D.prop*Math.max(.1,c.last.rev*4);if(!(m.cost<=lim)||wGet(m.pk==='repay'?groupW():c.id)<(m.cost||0)*1.5)return;who=m.from;act=()=>ACT.pr72ok({v:m.id});lab='Approvata (costo entro il limite che hai fissato)'}
+  else if(D.people&&m.kind==='life'){const x=findPerson(c,m.pid),d=dirOf106(c,['hr']);if(!x||!d)return;who=d.name;v=m.lk==='mat'||m.lk==='sick'?'sub':m.lk==='pt'?'yes':(x.p.lv==='dir'?'no':'yes');act=()=>ACT.lifeans({m:m.id,v});lab={sub:'Prendi un sostituto temporaneo',yes:'Accolta la richiesta',no:'Chiesto di restare'}[v]}
+  else if(D.people&&m.kind==='hreq'){const d=dirOf106(c,['hr']);if(!d)return;who=d.name;act=()=>ACT.hrans({m:m.id,v:'sug'});lab='Segui il consiglio del direttore'}
+  else if(D.people&&m.kind==='opsfc101'){const d=dirOf106(c,['ops','hr']);if(!d)return;who=d.name;const i=Math.max(0,(m.opts||[]).findIndex(o=>o[0]==='det'));act=()=>ACT.opsfc101({m:m.id,v:String(i)});lab=(m.opts&&m.opts[i]&&m.opts[i][2])||'A tempo determinato'}
+  else if(D.ops&&m.kind==='calprep'){const d=dirOf106(c,['ops','sales']);if(!d)return;who=d.name;v=d.skill>=65&&wGet(c.id)>c.last.rev*.2?'full':'stock';act=()=>ACT.calok({m:m.id,v});lab=v==='full'?'Preparazione completa':'Prepariamo le scorte'}
+  else if(D.ops&&m.kind==='capfix'){const d=dirOf106(c,['ops']);if(!d)return;who=d.name;v=m.best&&m.opts&&m.opts[m.best]&&wGet(c.id)>=m.opts[m.best].cost?m.best:'none';act=()=>ACT.capans({m:m.id,v});lab={sub:'Terzisti',ot:'Straordinari',int:'Interinali',none:'Non facciamo nulla'}[v]||v}
+  else if(D.ops&&m.kind==='supcrisis'){const d=dirOf106(c,['ops']);if(!d)return;who=d.name;const P=supOf(c);v=P.stock>=1?'stock':wGet(c.id)>c.last.rev*.1?'spot':'none';act=()=>ACT.scans({m:m.id,v});lab={stock:'Usiamo le scorte',spot:'Compriamo d\'urgenza da altri',none:'Aspettiamo'}[v]}
+  else if(D.pr&&m.kind==='pr85'){const d=dirOf106(c,['mkt','sales']);if(!d)return;who=d.name;const o=(PRT85[m.t]||{o:[]}).o;v=o.includes('sob')?'sob':o.includes('thank')?'thank':o.includes('ign')?'ign':o[0];if(!v)return;act=()=>ACT.pr85({m:m.id,v});lab=PRO85[v]?PRO85[v][0]:v}
+  else if(D.pr&&m.kind==='pubinv'){const d=dirOf106(c,['mkt','sales']);if(!d)return;who=d.name;act=()=>ACT.pubinvno({m:m.id});lab='Invito declinato con cortesia'}
+  else if(D.dg&&m.kind==='gmdir92'){who=m.from||'Il direttore generale';act=()=>ACT.gmdir92({v:m.id,o:'1'});lab='Nomina approvata'}
+  if(!act)return;quiet104(act);if(m.status==='open')return;m.by=who||'Il direttore';m.choice=lab;m.read=true;m.filed=true;m.dg95p=true;m.del106=true}
+function del106Week(){if(S.chair103)return;for(const m of S.mail){if(m.status!=='open'||m.del106||m.hold||m.inMeet)continue;try{delDo106(m)}catch(e){console.error(e)}}}
+function vDel106(){const D=del106();
+  return `<section class="card stack"><h3 style="margin:0">Cosa decidono i direttori senza chiederti</h3><p class="small muted">Vale per le aziende che guidi tu. Le decisioni prese dai direttori le trovi nel riepilogo della settimana, con l'esito. Se manca il direttore giusto, la decisione arriva a te.</p>
+   <div class="stack" style="gap:8px"><div><b>${DEL106.prop.n}</b><p class="small muted" style="margin:2px 0 4px">${DEL106.prop.d}</p><div class="pills">${DELP106.map(([v,l])=>`<button class="pickbtn" data-act="del106p" data-v="${v}" aria-pressed="${D.prop===v}">${l}</button>`).join('')}</div></div>
+   ${['people','ops','pr','dg'].map(k=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${DEL106[k].n}</b><br><span class="muted">${DEL106[k].d}</span></span><button class="pickbtn" data-act="del106t" data-v="${k}" aria-pressed="${!!D[k]}">${D[k]?'Decide il direttore':'Decido io'}</button></div>`).join('')}</div></section>`}
+ACT.del106p=function(d){del106().prop=+d.v;save();render()};
+ACT.del106t=function(d){const D=del106();D[d.v]=!D[d.v];save();render()};
+const _vAnd106=vAnd99;vAnd99=function(){return _vAnd106()+vDel106()};
+const _nextWeek106=nextWeek;
+nextWeek=function(){const r=_nextWeek106();try{if(S.phase==='game')del106Week()}catch(e){console.error(e)}return r};
+
+/* ===== v107: più beni, Borsa e consulenti nel patrimonio ===== */
+PAT103.imm.L.push(['mono','Monolocale a Bologna',.25,.012,.03,.05],['casamare','Villa in Sardegna',3.8,.018,.04,.04],['masseria','Masseria in Puglia',2.2,.016,.035,.045],['londra','Appartamento a Londra',3.5,.012,.03,.038],['parigi','Attico a Parigi',4.2,.012,.035,.036],['dubai','Penthouse a Dubai',5.5,.014,.03,.06],['uffici','Palazzina di uffici',8,.012,.02,.07],['hotel','Boutique hotel in Toscana',9,.03,.03,.065],['vigneto','Vigneto nelle Langhe',4,.02,.04,.04],['isola','Isola privata in Grecia',25,.02,.03,.03]);
+PAT103.auto.L.push(['citycar','Citycar ibrida',.025,.06,-.12,.08],['cabrio','Cabriolet tedesca',.09,.05,-.1,.07],['fuoristrada','Fuoristrada inglese',.12,.05,-.08,.06],['ammiraglia','Ammiraglia con autista',.2,.08,-.1,.07],['elsport','Sportiva elettrica',.18,.04,-.1,.06],['gt','Gran turismo inglese',.25,.04,-.06,.06],['supersuv','Super SUV italiano',.3,.04,-.07,.06],['limo','Limousine blindata',.45,.06,-.08,.05],['corsa','Auto da corsa storica',1.5,.03,.05,.03],['garage','Collezione di dieci auto d\'epoca',5,.03,.05,.03]);
+PAT103.moto={n:'Moto',ico:'🏍️',L:[['scooter','Scooter elettrico',.008,.06,-.12,.08],['naked','Moto naked',.015,.05,-.1,.07],['custom','Moto custom americana',.035,.05,-.06,.06],['superbike','Superbike italiana',.04,.05,-.07,.06],['motoepoca','Moto d\'epoca',.06,.03,.05,.03]]};
+PAT103.mare.L.push(['motoscafo','Motoscafo d\'epoca in legno',.4,.07,.02,.06],['catamarano','Catamarano da crociera',1.2,.08,-.06,.08],['elicottero','Elicottero',4,.09,-.07,.07],['megayacht','Megayacht di 60 metri',30,.1,-.04,.08],['jetxl','Jet intercontinentale',45,.08,-.05,.07]);
+PAT103.stile.L.push(['altamoda','Guardaroba di alta moda',.05,.1,-.2,0],['borse','Collezione di borse',.06,.01,.04,0],['gioielli','Gioielli',.3,.01,.03,0],['penne','Collezione di penne stilografiche',.02,.01,.03,0]);
+PAT103.arte.L.push(['foto','Fotografie d\'autore',.08,.005,.04,0],['street','Opera di street art',.12,.005,.07,0],['antichi','Mobili antichi',.5,.008,.02,0],['rinasc','Dipinto del Rinascimento',15,.006,.04,0]);
+PAT103.passioni={n:'Passioni',ico:'🏇',L:[['cantina','Cantina di vini pregiati',.4,.01,.06,0],['cavallo','Cavallo da corsa',.3,.12,-.05,.08],['golf','Circolo del golf',6,.05,.02,.05],['basket','Squadra di basket',12,.12,.02,.04],['calcio','Squadra di calcio di serie B',25,.14,.02,.05]]};
+for(const [cat,C] of Object.entries(PAT103))for(const [id,n,p,up,app,y] of C.L)PATI103[id]={id,cat,n,p,up,app,y};
+const REP107={calcio:4,basket:2,golf:1,isola:1,megayacht:1,jetxl:1,rinasc:2,hotel:1};
+const _pb107=ACT.patbuy103;ACT.patbuy103=function(d){const n0=pat103().length;_pb107(d);if(pat103().length>n0&&REP107[d.v]){S.rep=clamp(S.rep+REP107[d.v],0,100);toast(`La notizia fa il giro dei giornali: reputazione +${REP107[d.v]}.`)}};
+/* --- Borsa --- */
+const INV107=[['liq','Conto deposito',.02,0,0,'Nessun rischio, rende poco.'],['btp','Titoli di Stato italiani',.032,.045,.15,'Cedola regolare, rischio basso.'],['obbl','Obbligazioni aziendali',.04,.07,.3,'Rendono un po\' di più dei titoli di Stato.'],['eu','Azioni Europa (fondo indice)',.065,.16,.9,'Le grandi aziende europee.'],['usa','Azioni Stati Uniti (fondo indice)',.08,.17,.9,'Le grandi aziende americane.'],['em','Mercati emergenti',.075,.23,.85,'Asia, America Latina: più crescita e più rischio.'],['tech','Tecnologia mondiale',.1,.27,.9,'Alti e bassi forti.'],['reit','Immobiliare quotato',.055,.18,.7,'Società che possiedono immobili.'],['oro','Oro',.04,.14,-.1,'Protegge nelle crisi.'],['cripto','Criptovalute',.18,.6,.4,'Puoi raddoppiare o perdere quasi tutto.']];
+const INVI107=Object.fromEntries(INV107.map(([id,n,mu,vol,b,d])=>[id,{id,n,mu,vol,b,d}]));
+const PROF107={prud:{n:'Prudente',mix:{liq:.1,btp:.4,obbl:.3,eu:.1,usa:.05,oro:.05}},bil:{n:'Bilanciato',mix:{btp:.2,obbl:.2,eu:.2,usa:.25,em:.05,oro:.1}},din:{n:'Dinamico',mix:{obbl:.1,eu:.25,usa:.3,em:.15,tech:.15,oro:.05}}};
+const ADV107={banca:{n:'Private banker di una grande banca',fee:.014,perf:0,alpha:0,vk:1,d:'Commissione 1,4% l\'anno. Solido, ti chiama ogni trimestre.'},fo:{n:'Family office indipendente',fee:.009,perf:.1,alpha:.01,vk:.9,d:'0,9% l\'anno più il 10% dei guadagni. Bravo a scegliere, riduce un po\' il rischio.'},robo:{n:'Consulente digitale (robo-advisor)',fee:.0035,perf:0,alpha:0,vk:1,d:'Solo 0,35% l\'anno. Segue il profilo alla lettera, nient\'altro.'},guru:{n:'Trader consigliato da un amico',fee:.02,perf:.2,alpha:-.015,vk:1.6,d:'2% l\'anno più il 20% dei guadagni. Promette rendimenti eccezionali.'}};
+const port107=()=>S.port107||(S.port107={pos:{},cost:{},man:null,y:{y:yearOf(),pnl:0},crash:0});
+const portVal107=()=>{const P=port107();return Object.values(P.pos).reduce((a,v)=>a+v,0)+(P.man?P.man.val:0)};
+function zN107(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function ret107(id,zm,crash){const I=INVI107[id];if(!I)return 0;if(!I.vol)return I.mu/52;const z=I.b*zm+Math.sqrt(Math.max(0,1-I.b*I.b))*zN107();return I.mu/52+I.vol/Math.sqrt(52)*z+(crash?crash*I.b:0)}
+function port107Week(){const P=S.port107;if(!P)return;if(P.y.y!==yearOf())P.y={y:yearOf(),pnl:0};const zm=zN107();let crash=0;if(Math.random()<.008){crash=-rnd(.08,.18);P.crashW=absW()}
+  const R={};for(const id in INVI107)R[id]=ret107(id,zm,crash);let pnl=0;
+  for(const id in P.pos){const d=P.pos[id]*R[id];P.pos[id]+=d;pnl+=d}
+  if(P.man){const A=ADV107[P.man.k],M=PROF107[P.man.prof].mix;let r=0;for(const id in M)r+=M[id]*R[id];r=r*A.vk+A.alpha/52-A.fee/52;const d=P.man.val*r;P.man.val+=d;pnl+=d;P.man.fees=(P.man.fees||0)+P.man.val*A.fee/52;
+    if(absW()-P.man.lastRep>=13){const g=P.man.val-P.man.q0;let perf=0;if(A.perf&&g>0){perf=g*A.perf;P.man.val-=perf;P.man.fees+=perf}
+      sendMail({kind:'info',from:A.n,role:'Il tuo consulente',cid:S.companies[0]?S.companies[0].id:null,subj:`Il tuo portafoglio: ${g>=0?'trimestre positivo':'trimestre negativo'}`,body:`Ecco il resoconto del trimestre sul patrimonio che mi ha affidato (profilo ${PROF107[P.man.prof].n.toLowerCase()}).\n\nValore: ${fmt(P.man.val)} (${g>=0?'+':''}${fmt(g)} nel trimestre${perf?`, di cui ${fmt(perf)} di commissione sui guadagni`:''}).\nDall'inizio: ${fmt(P.man.val-P.man.in)} su ${fmt(P.man.in)} affidati.\n\n${g<0?'I mercati sono stati difficili: consiglio di non farsi prendere dal panico.':'Continuiamo così.'}`});P.man.lastRep=absW();P.man.q0=P.man.val}}
+  P.y.pnl+=pnl;if(crash)sendMail({kind:'info',from:'Notizie finanziarie',role:'Mercati',cid:S.companies[0]?S.companies[0].id:null,subj:'Crollo delle Borse',body:`Settimana nera sui mercati: le azioni perdono in media il ${pct(-crash)}. Il tuo portafoglio vale ora ${fmt(portVal107())}.`})}
+ACT.inv107=function(d){const P=port107(),liq=S.wealth||0,amt=d.k==='pct'?liq*+d.p:+d.p;if(!(amt>0)||amt>liq+1e-9){toast('Liquidità insufficiente.');return}const net=amt*(1-.002);S.wealth-=amt;P.pos[d.v]=(P.pos[d.v]||0)+net;P.cost[d.v]=(P.cost[d.v]||0)+amt;logDec(null,`Investiti ${fmt(amt)} in ${INVI107[d.v].n.toLowerCase()}.`);save();render()};
+ACT.sell107=function(d){const P=port107(),v=P.pos[d.v]||0;if(!v)return;const q=+d.p||1,x=v*q;P.pos[d.v]-=x;P.cost[d.v]=(P.cost[d.v]||0)*(1-q);if(P.pos[d.v]<1e-6){delete P.pos[d.v];delete P.cost[d.v]}S.wealth=(S.wealth||0)+x*(1-.002);logDec(null,`Venduti ${fmt(x)} di ${INVI107[d.v].n.toLowerCase()}.`);save();render()};
+ACT.advset107=function(d){UI.adv107=Object.assign(UI.adv107||{k:'fo',prof:'bil',p:.25},{[d.f]:d.f==='p'?+d.v:d.v});render()};
+ACT.advgo107=function(){const P=port107(),F=UI.adv107||{k:'fo',prof:'bil',p:.25},amt=(S.wealth||0)*F.p;if(!(amt>0))return;S.wealth-=amt;
+  if(P.man&&P.man.k===F.k){P.man.val+=amt;P.man.in+=amt;P.man.q0+=amt;P.man.prof=F.prof}else{if(P.man)S.wealth+=P.man.val;P.man={k:F.k,prof:F.prof,val:amt,in:amt,q0:amt,since:absW(),lastRep:absW(),fees:0}}
+  logDec(null,`Affidati ${fmt(amt)} a ${ADV107[F.k].n.toLowerCase()} (profilo ${PROF107[F.prof].n.toLowerCase()}).`);save();render()};
+ACT.advout107=function(){const P=port107();if(!P.man)return;S.wealth=(S.wealth||0)+P.man.val;logDec(null,`Ritirato il patrimonio dal consulente: ${fmt(P.man.val)}.`);P.man=null;save();render()};
+function vInv107(){const P=port107(),liq=S.wealth||0,tot=Object.values(P.pos).reduce((a,v)=>a+v,0),F=UI.adv107||{k:'fo',prof:'bil',p:.25},M=P.man,open=UI.inv107;
+  const rows=Object.keys(P.pos).map(id=>{const v=P.pos[id],c=P.cost[id]||v,g=v-c;return `<tr><td>${esc(INVI107[id].n)}</td><td class="n">${fmt(c)}</td><td class="n">${fmt(v)}</td><td class="n ${g>=0?'good':'bad'}">${g>=0?'+':''}${fmt(g)}<br><span class="small">${pct(g/c,1)}</span></td><td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm ghost" data-act="sell107" data-v="${id}" data-p=".5">Vendi metà</button><button class="btn sm ghost" data-act="sell107" data-v="${id}" data-p="1">Vendi tutto</button></div></td></tr>`}).join('');
+  return `<section class="card stack"><h3 style="margin:0">Borsa e investimenti</h3><p class="small muted">Investi la tua liquidità personale. I mercati salgono e scendono ogni settimana, a volte crollano: nel lungo periodo le azioni rendono di più ma con più rischio. Ogni compravendita costa lo 0,2%.</p>
+   <div class="tiles"><div class="tile"><small>Investito da te</small><span class="v">${fmt(tot)}</span></div><div class="tile"><small>Affidato al consulente</small><span class="v">${fmt(M?M.val:0)}</span></div><div class="tile"><small>Risultato ${2027+yearOf()}</small><span class="v ${P.y.pnl>=0?'good':'bad'}">${P.y.pnl>=0?'+':''}${fmt(P.y.pnl)}</span></div></div>
+   ${rows?`<div class="tbl-wrap"><table><thead><tr><th>Titolo</th><th class="n">Pagato</th><th class="n">Vale</th><th class="n">Guadagno</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+   <details ${open?'open':''}><summary><b>Compra titoli da solo</b></summary><div class="stack" style="gap:8px;margin-top:6px">${INV107.map(([id,n,mu,vol,b,d])=>`<div class="stack" style="gap:4px"><span class="small"><b>${esc(n)}</b> · ${esc(d)} <span class="muted">Rendimento medio atteso ${pct(mu,1)} l'anno · rischio ${vol<.05?'molto basso':vol<.1?'basso':vol<.2?'medio':vol<.3?'alto':'altissimo'}</span></span><div class="row" style="gap:4px">${[[.1,'10%'],[.25,'25%'],[.5,'50%']].map(([p,l])=>`<button class="btn sm" data-act="inv107" data-v="${id}" data-k="pct" data-p="${p}" ${liq>0?'':'disabled'}>Investi ${l} della liquidità</button>`).join('')}</div></div>`).join('')}</div></details>
+   <div class="stack" style="gap:8px"><h4 style="margin:6px 0 0">Affidati a un consulente</h4>
+    ${M?`<p class="small"><b>${esc(ADV107[M.k].n)}</b> gestisce ${fmt(M.val)} (profilo ${PROF107[M.prof].n.toLowerCase()}), dal ${shortDate(M.since)}. Affidati ${fmt(M.in)}: ${M.val>=M.in?'guadagno':'perdita'} di ${fmt(Math.abs(M.val-M.in))}, commissioni pagate ${fmt(M.fees||0)}.</p><div><button class="btn sm ghost" data-act="advout107">Ritira tutto dal consulente</button></div>`:'<p class="small muted">Il consulente investe per te secondo il profilo che scegli e ti manda un resoconto ogni trimestre. Costa una commissione, e non tutti i consulenti sono bravi uguali.</p>'}
+    <div class="stack" style="gap:6px">${Object.entries(ADV107).map(([k,A])=>`<button class="opt" data-act="advset107" data-f="k" data-v="${k}" aria-pressed="${F.k===k}"><b>${esc(A.n)}</b><span>${esc(A.d)}</span></button>`).join('')}</div>
+    <div class="pills">${Object.entries(PROF107).map(([k,X])=>`<button class="pickbtn" data-act="advset107" data-f="prof" data-v="${k}" aria-pressed="${F.prof===k}">${X.n}</button>`).join('')}</div>
+    <div class="pills">${[[.1,'10%'],[.25,'25%'],[.5,'50%'],[1,'Tutta']].map(([p,l])=>`<button class="pickbtn" data-act="advset107" data-f="p" data-v="${p}" aria-pressed="${F.p===p}">${l} della liquidità</button>`).join('')}</div>
+    <div><button class="btn primary" data-act="advgo107" ${liq>0?'':'disabled'}>Affida ${fmt(liq*F.p)} a ${esc(ADV107[F.k].n.toLowerCase())}</button></div></div></section>`}
+const _vPat107=vPat103;
+vPat103=function(){let h=_vPat107();const tot=(S.wealth||0)+patVal103()+portVal107();
+  h=h.replace(/(<small>Patrimonio totale<\/small><span class="v[^"]*">)[^<]*/,'$1'+fmt(tot)).replace(/(<small>Valore dei beni<\/small>)/,'<small>Beni e investimenti</small>').replace(/(<small>Beni e investimenti<\/small><span class="v[^"]*">)[^<]*/,'$1'+fmt(patVal103()+portVal107()));
+  const i=h.indexOf('<section class="card stack"><h3 style="margin:0">Compra</h3>');return i>0?h.slice(0,i)+vInv107()+h.slice(i):h+vInv107()};
+const _legacy107=legacyScore;legacyScore=function(x){const w=S.wealth;S.wealth=(w||0)+portVal107();try{return _legacy107(x)}finally{S.wealth=w}};
+const _nextWeek107=nextWeek;
+nextWeek=function(){const r=_nextWeek107();try{port107Week()}catch(e){console.error(e)}return r};
+
+/* ===== v108: avatar a figura intera, corpo e vestiti ===== */
+const BODY108={build:['Snella','Media','Robusta'],top:['Completo e cravatta','Completo','Camicia','Maglione','Dolcevita','Polo','T-shirt','Cappotto lungo','Gilet e camicia','Completo sartoriale'],
+ bottom:['Pantaloni classici','Jeans','Chino','Gonna','Bermuda'],shoes:['Stringate','Mocassini','Sneakers','Stivaletti','Décolleté'],extra:['Nessuno','Orologio','Orologio di lusso','Ventiquattrore','Borsa','Sciarpa']};
+const BOTC108=['#1d2333','#2b3a5c','#3a3a3a','#5b6b8c','#c9b48a','#6b4a2e','#e9e4d8','#2f4a3a'];
+const SHOEC108=['#1a1a1a','#5a3520','#8a5a2e','#f2f2f2','#7a1f2b','#2b3a5c'];
+const LOCK108={top:{9:['sarto','altamoda']},extra:{2:['orologio','collezione']}};
+const owns108=ks=>pat103().some(a=>ks.includes(a.k));
+const locked108=(k,i)=>{const L=LOCK108[k]&&LOCK108[k][i];return L&&!owns108(L)};
+const OUTF108=[0,1,4,5,3,4,2,1,4,0];
+function bv108(a,k){const D={build:1,top:a.outfit===2?6:a.outfit===3?4:a.outfit===4?2:a.outfit===5?3:a.outfit||0,topC:a.outC||0,bottom:0,botC:0,shoes:0,shoeC:0,extra:0};return a[k+'B']!=null?a[k+'B']:D[k]}
+function bodySVG(a,mood,vb){const sk=AV.skin[a.skin]||AV.skin[1],b=bv108(a,'build'),top=bv108(a,'top'),tc=AV.outC[bv108(a,'topC')]||AV.outC[0],bot=bv108(a,'bottom'),bc=BOTC108[bv108(a,'botC')]||BOTC108[0],sh=bv108(a,'shoes'),shc=SHOEC108[bv108(a,'shoeC')]||SHOEC108[0],ex=bv108(a,'extra');
+  const sw=[15,17,20][b],ww=[11,13.5,17][b],lw=[7,8,9.5][b],dk=shade(tc,-.3),bdk=shade(bc,-.3),white='#f1ede4';let s='';
+  const longSl=![5,6].includes(top),suit=[0,1,9].includes(top);
+  /* gambe */
+  const legY=bot===3?150:bot===4?148:205;
+  if(bot===3||bot===4)s+=`<path d="M${50-lw*2+1} ${legY-4} L${50-lw*2} 205 L${50-1.5} 205 L${50-2} ${legY-4}Z M${50+2} ${legY-4} L${50+1.5} 205 L${50+lw*2} 205 L${50+lw*2-1} ${legY-4}Z" fill="${sk}"/>`;
+  if(bot===3)s+=`<path d="M${50-ww} 114 L${50-ww-8} 152 L${50+ww+8} 152 L${50+ww} 114Z" fill="${bc}"/>`;
+  else s+=`<path d="M${50-ww} 114 L${50-lw*2-1} ${legY} L${50-1.2} ${legY} L50 130 L${50+1.2} ${legY} L${50+lw*2+1} ${legY} L${50+ww} 114Z" fill="${bc}"/><path d="M50 122 L50 ${legY-2}" stroke="${bdk}" stroke-width=".8"/>`;
+  if(bot===1)s+=`<path d="M${50-lw*1.3} 140 L${50-lw*1.3} ${legY-4} M${50+lw*1.3} 140 L${50+lw*1.3} ${legY-4}" stroke="#d8a24a" stroke-width=".5" stroke-dasharray="2 2"/>`;
+  /* scarpe */
+  const shoe=(x,dir)=>sh===4?`<path d="M${x-5*dir} 205 Q${x-6*dir} 211 ${x+7*dir} 211 L${x+6*dir} 205Z" fill="${shc}"/><path d="M${x+5*dir} 211 L${x+5*dir} 215" stroke="${shc}" stroke-width="1.4"/>`
+    :sh===3?`<path d="M${x-5*dir} 196 L${x-5*dir} 213 L${x+9*dir} 213 Q${x+9*dir} 207 ${x+4*dir} 205 L${x+4*dir} 196Z" fill="${shc}"/>`
+    :`<path d="M${x-5*dir} 203 L${x-5*dir} 212 L${x+10*dir} 212 Q${x+10*dir} 206 ${x+3*dir} 204Z" fill="${shc}"/>${sh===2?`<path d="M${x-5*dir} 210.5 L${x+10*dir} 210.5" stroke="#fff" stroke-width="1.6"/>`:''}${sh===1?`<path d="M${x} 205.5 L${x+5*dir} 205.5" stroke="${shade(shc,.3)}" stroke-width=".8"/>`:''}`;
+  s+=shoe(50-lw-1,-1)+shoe(50+lw+1,1);
+  /* braccia */
+  const arm=(dir)=>{const x0=50+dir*sw,x1=50+dir*(sw+6);return `<path d="M${x0} 62 Q${x1+dir*2} 66 ${x1+dir*1.5} 90 L${x1} 126 L${x0+dir*1} 126 L${x0-dir*1} 80Z" fill="${longSl?tc:sk}"/>${longSl?'':`<path d="M${x0} 62 Q${x1+dir*2} 66 ${x1+dir*1.6} 84 L${x0-dir*.5} 84Z" fill="${tc}"/>`}<circle cx="${50+dir*(sw+3.6)}" cy="129" r="3.6" fill="${sk}"/>`};
+  s+=arm(-1)+arm(1);
+  /* busto */
+  const torso=`M${50-sw} 62 Q50 57 ${50+sw} 62 L${50+sw-1} 80 L${50+ww} 118 L${50-ww} 118 L${50-sw+1} 80Z`;
+  if(top===8){s+=`<path d="${torso}" fill="${white}"/><path d="M${50-sw+2} 64 L50 92 L${50+sw-2} 64 L${50+ww} 118 L${50-ww} 118Z" fill="${tc}"/><path d="M50 92 L50 118" stroke="${dk}" stroke-width=".8"/>`;
+    s+=`<path d="M${50-sw} 62 Q${50-sw-8} 66 ${50-sw-4.5} 90 L${50-sw-6} 126 L${50-sw+1} 126 L${50-sw-1} 80Z" fill="${white}"/><path d="M${50+sw} 62 Q${50+sw+8} 66 ${50+sw+4.5} 90 L${50+sw+6} 126 L${50+sw-1} 126 L${50+sw+1} 80Z" fill="${white}"/>`}
+  else s+=`<path d="${torso}" fill="${tc}"/>`;
+  if(suit||top===7){s+=`<path d="M${50-6} 59 L50 90 L${50+6} 59Z" fill="${white}"/><path d="M${50-7} 59 L${50-2} 92 M${50+7} 59 L${50+2} 92" stroke="${dk}" stroke-width="1.3" fill="none"/><circle cx="50" cy="100" r=".9" fill="${dk}"/><circle cx="50" cy="108" r=".9" fill="${dk}"/>`;
+    if(top===0||top===9)s+=`<path d="M48.6 61 L51.4 61 L52.4 84 L50 88 L47.6 84Z" fill="${top===9?'#2b3a5c':'#8a1f2b'}"/>`;
+    if(top===9)s+=`<path d="M${50-sw+3} 70 L${50-sw+7} 70" stroke="${white}" stroke-width="1.2"/><path d="M${50-sw+1} 80 L${50-ww+1} 117 M${50+sw-1} 80 L${50+ww-1} 117" stroke="${shade(tc,.15)}" stroke-width=".7"/>`}
+  if(top===2)s+=`<path d="M${50-5} 59 L50 66 L${50+5} 59" stroke="${dk}" stroke-width="1" fill="none"/><path d="M50 66 L50 118" stroke="${dk}" stroke-width=".6"/>${[74,84,94,104].map(y=>`<circle cx="51.2" cy="${y}" r=".6" fill="${dk}"/>`).join('')}`;
+  if(top===3)s+=`<path d="M${50-6} 59 Q50 64 ${50+6} 59" stroke="${dk}" stroke-width="1.6" fill="none"/><path d="M${50-ww+1} 115 L${50+ww-1} 115" stroke="${dk}" stroke-width="2"/>`;
+  if(top===4)s+=`<rect x="44" y="54" width="12" height="8" rx="3" fill="${tc}"/><path d="M44.5 56 L55.5 56 M44.5 58.5 L55.5 58.5" stroke="${dk}" stroke-width=".5"/>`;
+  if(top===5)s+=`<path d="M${50-6} 58 L${50-1} 64 L50 61 L${50+1} 64 L${50+6} 58" fill="${shade(tc,-.12)}"/><path d="M50 62 L50 72" stroke="${dk}" stroke-width=".7"/>`;
+  if(top===6)s+=`<path d="M${50-5} 59 Q50 64 ${50+5} 59" stroke="${dk}" stroke-width="1" fill="none"/>`;
+  if(top===7)s+=`<path d="M${50-sw} 62 L${50-sw-1} 80 L${50-ww-6} 170 L${50+ww+6} 170 L${50+sw+1} 80 L${50+sw} 62 L50 90Z" fill="${tc}" opacity=".97"/><path d="M50 90 L50 170" stroke="${dk}" stroke-width="1"/><path d="M${50-7} 59 L${50-2} 92 M${50+7} 59 L${50+2} 92" stroke="${dk}" stroke-width="1.3" fill="none"/>`;
+  if(![3,7].includes(top)&&bot!==3)s+=`<path d="M${50-ww} 116.5 L${50+ww} 116.5" stroke="#2a1d14" stroke-width="2.2"/><rect x="48.5" y="115" width="3" height="3" fill="#c9a24a"/>`;
+  /* accessori */
+  if(ex===1||ex===2)s+=`<rect x="${50-sw-7}" y="122" width="5" height="3.2" rx="1" fill="${ex===2?'#d9aa4f':'#444'}"/>${ex===2?`<circle cx="${50-sw-4.5}" cy="123.6" r="1.1" fill="#f5efe0"/>`:''}`;
+  if(ex===3)s+=`<rect x="${50+sw+1}" y="130" width="15" height="12" rx="1.5" fill="#5a3520"/><path d="M${50+sw+5} 130 Q${50+sw+8.5} 125 ${50+sw+12} 130" stroke="#3a2010" stroke-width="1.2" fill="none"/>`;
+  if(ex===4)s+=`<path d="M${50+sw-2} 62 L${50+sw+9} 112" stroke="#3a2010" stroke-width="1.2"/><rect x="${50+sw+3}" y="108" width="13" height="11" rx="2.5" fill="#8a1f2b"/>`;
+  if(ex===5)s+=`<path d="M42 57 Q50 64 58 57 L58 61 Q50 68 42 61Z" fill="#b4442c"/><path d="M45 62 L44 82 L48 82 L48 63Z" fill="#b4442c"/>`;
+  /* testa */
+  s+=faceSVG(a,mood,'22 6 56 68').replace('<svg ','<svg x="25" y="0" width="50" height="61" ');
+  return `<svg viewBox="${vb||'0 0 100 218'}" aria-hidden="true">${s}</svg>`}
+function vBody108(){const a=ceoAv(),mood=UI.avMood||'smile';
+  const th=(k,list,vb)=>`<div class="avrow"><span>${{build:'Corporatura',top:'Sopra',bottom:'Sotto',shoes:'Scarpe',extra:'Accessori'}[k]}</span><div class="avopts">${list.map((l,i)=>{const lk=locked108(k,i);return `<button class="avopt" style="height:74px" data-act="avb108" data-k="${k}" data-v="${i}" aria-pressed="${bv108(a,k)===i}" title="${l}${lk?' (da comprare nel Patrimonio)':''}" aria-label="${l}" ${lk?'disabled':''}>${bodySVG({...a,[k+'B']:i},'smile',vb)}${lk?'<span style="position:relative;top:-20px;font-size:14px">🔒</span>':''}</button>`}).join('')}</div></div>`;
+  const sw=(k,label,cols)=>`<div class="avrow"><span>${label}</span><div class="avopts">${cols.map((col,i)=>`<button class="avsw" style="background:${col}" data-act="avb108" data-k="${k}" data-v="${i}" aria-pressed="${bv108(a,k)===i}" aria-label="${label} ${i+1}"></button>`).join('')}</div></div>`;
+  return `<div class="card stack"><h3>Corpo e vestiti</h3><div class="avstudio"><div style="display:flex;justify-content:center"><div style="width:170px;max-width:60vw">${bodySVG(a,mood)}</div></div>
+   <div class="stack" style="gap:12px;min-width:0">${th('build',BODY108.build,'0 50 100 80')}${th('top',BODY108.top,'14 50 72 80')}${sw('topC','Colore sopra',AV.outC)}${th('bottom',BODY108.bottom,'14 110 72 100')}${sw('botC','Colore sotto',BOTC108)}${th('shoes',BODY108.shoes,'26 190 48 28')}${sw('shoeC','Colore delle scarpe',SHOEC108)}${th('extra',BODY108.extra,'14 50 72 100')}
+   <p class="small muted">🔒 Il completo sartoriale e l'orologio di lusso si sbloccano comprando il guardaroba sartoriale (o di alta moda) e un orologio di lusso nel Patrimonio.</p></div></div></div>`}
+ACT.avb108=function(d){const a=ceoAv(),k=d.k,v=+d.v;if(locked108(k,v)){toast('Prima compralo nella scheda Patrimonio.');return}a[k+'B']=v;if(k==='top')a.outfit=OUTF108[v];if(k==='topC')a.outC=v;save();render()};
+const _vAvStudio108=vAvStudio;
+vAvStudio=function(){const h=_vAvStudio108().replace(/<div class="avrow"><span>Abbigliamento<\/span>[\s\S]*?<\/div><\/div>/,'').replace(/<div class="avrow"><span>Colore degli abiti<\/span>[\s\S]*?<\/div><\/div>/,'');return h+vBody108()};
+const _avrand108=ACT.avrand;ACT.avrand=function(){_avrand108();const a=ceoAv(),r=n=>Math.floor(Math.random()*n);Object.assign(a,{buildB:r(3),topB:r(9),topCB:r(AV.outC.length),bottomB:r(5),botCB:r(8),shoesB:r(5),shoeCB:r(6),extraB:[0,0,1,3,4,5][r(6)]});a.outfit=OUTF108[a.topB];a.outC=a.topCB;render()};
+/* figura intera anche in testa alla scheda Patrimonio */
+const _vPat108=vPat103;vPat103=function(){const h=_vPat108(),a=ceoAv();return h.replace('<h2>Il tuo patrimonio personale</h2></div>',`<h2>Il tuo patrimonio personale</h2></div><div style="display:flex;justify-content:center"><div style="width:120px">${bodySVG(a,ceoMood())}</div></div>`)};
+
+/* ===== v109: dalla presidenza compri un'altra azienda e puoi tornare quando vuoi ===== */
+function purse109(X){return {wealth:X.wealth||0,assets:X.assets103||[],port:X.port107||null,hist:X.hist103||[],pat:X.patY103||null}}
+function purseSet109(X,P){X.wealth=P.wealth;X.assets103=P.assets;X.port107=P.port;X.hist103=P.hist;X.patY103=P.pat}
+function purseEmpty109(X){X.wealth=0;X.assets103=[];X.port107=null}
+function bestDir109(){return S.companies.flatMap(c=>DKEYS.map(k=>c.depts[k].dir).filter(Boolean).map(p=>({p,c}))).sort((a,b)=>b.p.skill-a.p.skill)[0]||null}
+function chairAuto109(){if(S.chair103)return S.chair103.name;const x=bestDir109();if(x){chairStart103(x.c,x.p);return x.p.name}
+  S.chair103={name:'Un manager esterno',pid:null,cid:S.companies[0].id,skill:55,since:absW(),reps:[]};for(const c of S.companies)c.auto=true;return S.chair103.name}
+function links109(){return (S.links109||[]).filter(l=>l.slot!==S.slot&&slotIdx().slots.some(x=>x.id===l.slot))}
+function addLink109(X,slot,name){X.links109=X.links109||[];const l=X.links109.find(z=>z.slot===slot);if(l)l.name=name;else X.links109.push({slot,name})}
+/* compra una nuova azienda lasciando questa all'amministratore delegato */
+ACT.newco109=function(){if(!S.slot)return;const old=S,oldSlot=S.slot,oldName=groupLabel(),P=purse109(old);
+  old.dyn109=old.dyn109||'d'+uid();purseEmpty109(old);old.away109=absW();writeSave('auto');
+  const carry={wealth:P.wealth,assets:P.assets,hist:[...P.hist,{group:oldName,years:+((absW())/52).toFixed(1),rr:+runRate().toFixed(2),how:`Presidente, guida affidata a ${old.chair103?old.chair103.name:'un manager'}`}],diff:old.diff,pat:P.pat,port:P.port,
+    links:[...(old.links109||[]).filter(l=>l.slot!==oldSlot),{slot:oldSlot,name:oldName}],dyn:old.dyn109,cal:{t:old.t,week:old.week}};
+  const ceo={...old.ceo};S=freshState();S.ceo=ceo;S.diff=carry.diff;S.carry103=carry;S.phase='sector';B=bonus(S.ceo);S.rep=B.rep;S.mk=JSON.parse(JSON.stringify(Object.fromEntries(SEC_IDS.map(s=>[s,SECTORS[s].markets]))));
+  MAXC=Math.max(typeof MAXC==='number'?MAXC:2,slotIdx().slots.length+1);UI.confirm=null;UI.modal=null;UI.pick=null;UI.ctx=null;render();scrollTo(0,0);toast(`${oldName} resta nelle mani del suo amministratore delegato. Scegli l'azienda da comprare.`)};
+const _start109=ACT.start;
+ACT.start=function(d,el){const carry=S.carry103;const r=_start109(d,el);try{if(carry&&S.phase==='game'){if(carry.cal&&carry.cal.t>S.t){const dt=carry.cal.t-S.t;S.t=carry.cal.t;S.week=carry.cal.week;for(const h of S.hist||[])h.t+=dt}
+      if(carry.port)S.port107=carry.port;if(carry.links)S.links109=carry.links;if(carry.dyn)S.dyn109=carry.dyn;S.carried103=true;save();render()}}catch(e){console.error(e)}return r};
+/* recupera il tempo passato altrove: l'amministratore delegato ha guidato il gruppo */
+function catchUp109(weeks){const C=S.chair103;if(!C||weeks<=0)return 0;const P=purse109(S);purseEmpty109(S);const sv=save,rd=render;save=()=>{};render=()=>{};let n=0,r0=runRate();
+  try{for(;n<Math.min(weeks,260)&&S.phase==='game';n++){for(const c of S.companies)shareMul(c,1+(C.skill-60)/4000);nextWeek();
+      for(const m of S.mail){if(m.status!=='open'&&m.status!=='deleg')continue;try{if(m.kind==='event'&&m.ev){const c=cById(m.cid);if(c){const def=evDef(m.ev),q={Q:m.ev.Q},ctx=resolveCtx(c,m.ev.ctx);if(!(m.ev.kind==='p'&&!ctx)){const o=getOpts(def,c,ctx),sc=o.map(z=>{try{return typeof z.s==='function'?z.s(c,q,ctx):(z.s??50)}catch(e){return 50}});resolveMail(m,sc.indexOf(Math.max(...sc)),C.name);m.filed=true;continue}}}}catch(e){}
+        m.status='done';m.out=m.out||`Gestita da ${C.name}, amministratore delegato.`;m.read=true;m.filed=true}
+      if(n%13===12){const r1=runRate();C.reps.unshift({w:absW(),r0,r1,e0:ebitdaA(),e1:ebitdaA(),c0:cashTot(),c1:cashTot(),tone:r1>r0*1.03?'Un trimestre molto buono: il gruppo cresce.':r1>r0*.99?'Un trimestre regolare.':'Un trimestre difficile: i ricavi calano.',div:'Consiglio tenuto in tua assenza.'});C.reps=C.reps.slice(0,12);r0=r1}}}
+  finally{save=sv;render=rd}const fee=.25*Math.floor(n/13);purseSet109(S,P);S.wealth+=fee;return n}
+ACT.goask109=function(d){UI.confirm='go109:'+d.v;render()};
+ACT.go109=function(d){const tgt=d.v,T=loadSlot(tgt,'auto');if(!T||!T.companies){toast('Non riesco ad aprire quella carriera.');return}
+  const curSlot=S.slot,curName=groupLabel(),wNow=absW(),P=purse109(S),succ=chairAuto109();
+  addLink109(S,tgt,T.companies.length>1?'Gruppo '+T.companies[0].name.split(' ')[0]:T.companies[0].name);purseEmpty109(S);S.away109=wNow;writeSave('auto');
+  const cur=S;S=T;S.slot=tgt;migrateState(S);B=bonus(S.ceo);const weeks=Math.max(0,wNow-absW());const done=catchUp109(weeks);
+  purseSet109(S,P);addLink109(S,curSlot,curName);S.away109=null;S.ceo={...cur.ceo,age:S.ceo.age};
+  sendMail({kind:'info',from:S.chair103?S.chair103.name:'Segreteria',role:'Amministratore delegato',cid:S.companies[0].id,subj:`Bentornato in ${groupLabel()}`,body:`${done?`Mentre eri via sono passate ${done} settimane: ho guidato il gruppo io. Trovi i consigli tenuti in tua assenza qui sotto.`:'Bentornato.'}\n\n${curName} resta affidata a ${succ}. Il tuo patrimonio personale ti segue.`});
+  UI.sel=S.companies[0].id;UI.ctx=null;UI.tab='gruppo';UI.modal=null;UI.confirm=null;writeSave('auto');render();scrollTo(0,0)};
+function vLinks109(){const L=links109();const inChair=!!S.chair103;
+  return `<section class="card stack"><h3 style="margin:0">Le tue aziende</h3><p class="small muted">${L.length?`Possiedi anche ${L.length===1?'un\'altra azienda guidata':'altre aziende guidate'} da un amministratore delegato. Puoi tornare a guidarle quando vuoi: il patrimonio personale ti segue e ${inChair?'questo gruppo resta al suo amministratore delegato':'questo gruppo passa al tuo miglior direttore'}.`:'Puoi lasciare questo gruppo a un amministratore delegato e comprare un\'altra azienda: poi potrai tornare qui quando vuoi.'}</p>
+   ${L.map(l=>{const ix=slotIdx().slots.find(x=>x.id===l.slot),a=ix&&ix.auto;return `<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(l.name)}</b>${a?`<br><span class="muted">al ${esc(a.date||a.q||'')}</span>`:''}</span><button class="btn sm" data-act="goask109" data-v="${l.slot}">Vai a guidarla</button></div>${UI.confirm==='go109:'+l.slot?`<div class="inline-confirm small">${inChair?'':'Questo gruppo passerà al tuo miglior direttore. '}Vai a ${esc(l.name)}? <button class="btn sm primary" data-act="go109" data-v="${l.slot}">Vai</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:''}`}).join('')}
+   ${inChair?`<div><button class="btn" data-act="newco109">Compra un'altra azienda (questo gruppo resta all'AD)</button></div>`:''}</section>`}
+const _vChair109=vChair103;vChair103=function(){const h=_vChair109();const i=h.indexOf('<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="chairq103">');return i>0?h.slice(0,i)+vLinks109()+h.slice(i):h+vLinks109()};
+const _vPat109=vPat103;vPat103=function(){const h=_vPat109();return S.chair103||!links109().length?h:h.replace('<section class="card stack"><h3 style="margin:0">I tuoi beni</h3>',vLinks109()+'<section class="card stack"><h3 style="margin:0">I tuoi beni</h3>')};
+/* nella nuova partenza dopo la vendita il calendario prosegue e la Borsa ti segue */
+const _restart109=restart103;restart103=function(){const cal={t:S.t,week:S.week},port=S.port107,links=S.links109,dyn=S.dyn109;_restart109();if(S.carry103){S.carry103.cal=cal;S.carry103.port=port;S.carry103.links=links;S.carry103.dyn=dyn}};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
