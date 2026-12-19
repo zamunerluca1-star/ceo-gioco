@@ -10272,6 +10272,100 @@ function grow102Week(){const g=gw102();for(const c of S.companies){const raw=c.l
 const _nextWeek102=nextWeek;
 nextWeek=function(){const r=_nextWeek102();try{if(S.phase==="game"){grow102Week();easy102Week();cash102Week()}}catch(e){console.error(e)}return r};
 
+/* ===== v103: patrimonio personale (beni, immobili, auto, affitti), aspetto modificabile, dopo la vendita si riparte o si fa il presidente ===== */
+AV.skin.push('#fbe3d3','#c68863','#3f2718');AV.hairC.push('#5b3a8a','#2c5aa0','#c25b8a');AV.eyes.push('#6a8a9a','#8a5a2a');AV.outC.push('#0f4c5c','#6d597a','#b56576','#e9c46a','#f4f1de');
+const PAT103={
+ imm:{n:'Immobili',ico:'🏠',L:[['bilo','Bilocale a Milano',.45,.012,.03,.045],['attico','Attico a Roma',1.8,.012,.035,.04],['villa','Villa sul lago di Como',4.5,.018,.04,.035],['chalet','Chalet a Cortina',3.2,.02,.03,.05],['negozio','Negozio in centro a Firenze',1.2,.01,.02,.065],['capannone','Capannone logistico',2.5,.01,.015,.075],['loft','Loft a New York',6,.015,.04,.04],['palazzo','Palazzo storico a Venezia',12,.022,.03,.035]]},
+ auto:{n:'Auto',ico:'🚗',L:[['eletrica','Utilitaria elettrica',.03,.06,-.12,.08],['berlina','Berlina tedesca',.08,.05,-.1,.07],['suv','SUV di lusso',.15,.05,-.09,.06],['sportiva','Sportiva italiana',.35,.04,-.04,.06],['epoca','Auto d\'epoca',.6,.03,.06,.03],['hyper','Hypercar in serie limitata',2.5,.03,.02,.04]]},
+ mare:{n:'Barche e aerei',ico:'⛵',L:[['gommone','Gommone da 9 metri',.05,.08,-.1,.08],['vela','Barca a vela di 15 metri',.6,.08,-.06,.07],['yacht','Yacht di 40 metri',8,.09,-.05,.08],['jet','Jet privato',18,.08,-.06,.07]]},
+ stile:{n:'Vestiti e accessori',ico:'👔',L:[['sarto','Guardaroba sartoriale',.02,.1,-.2,0],['scarpe','Collezione di scarpe su misura',.01,.08,-.15,0],['orologio','Orologio di lusso',.05,.01,.02,0],['collezione','Orologio da collezione',.4,.01,.07,0]]},
+ arte:{n:'Arte',ico:'🖼️',L:[['quadro','Quadro di un artista contemporaneo',.3,.005,.05,0],['maestro','Opera di un grande maestro',3,.005,.06,0],['scultura','Scultura per il giardino',.15,.005,.03,0]]}};
+const PATI103=Object.fromEntries(Object.entries(PAT103).flatMap(([cat,C])=>C.L.map(([id,n,p,up,app,y])=>[id,{id,cat,n,p,up,app,y}])));
+const pat103=()=>S.assets103||(S.assets103=[]);
+const patVal103=()=>pat103().reduce((a,x)=>a+x.val,0);
+function pat103Week(){const L=pat103();if(!L.length)return;const P=S.patY103&&S.patY103.y===yearOf()?S.patY103:(S.patY103={y:yearOf(),inc:0,cost:0});
+  for(const a of L){const D=PATI103[a.k];if(!D)continue;a.val*=Math.pow(1+D.app,1/52)*(1+rnd(-.004,.004));const up=a.val*D.up/52,inc=a.rent?a.val*D.y/52:0;S.wealth=(S.wealth||0)-up+inc;P.cost+=up;P.inc+=inc}}
+ACT.patbuy103=function(d){const D=PATI103[d.v];if(!D)return;if((S.wealth||0)<D.p){toast(`Ti servono ${fmt(D.p)}: oggi hai ${fmt(S.wealth||0)} di patrimonio liquido.`);return}
+  S.wealth-=D.p;pat103().push({id:'a'+uid(),k:D.id,buy:D.p,val:D.p,since:absW(),rent:false});logDec(null,`Acquisto personale: ${D.n.toLowerCase()} per ${fmt(D.p)}.`);save();render()};
+ACT.patsell103=function(d){const L=pat103(),a=L.find(x=>x.id===d.v);if(!a)return;const x=a.val*.95;S.wealth=(S.wealth||0)+x;S.assets103=L.filter(y=>y!==a);logDec(null,`Venduto: ${PATI103[a.k].n.toLowerCase()} per ${fmt(x)} (${x>=a.buy?'guadagno':'perdita'} di ${fmt(Math.abs(x-a.buy))}).`);save();render()};
+ACT.patrent103=function(d){const a=pat103().find(x=>x.id===d.v);if(!a||!PATI103[a.k].y)return;a.rent=!a.rent;save();render()};
+function vPat103(){const L=pat103(),val=patVal103(),liq=S.wealth||0,P=S.patY103&&S.patY103.y===yearOf()?S.patY103:{inc:0,cost:0};
+  const rentY=L.reduce((a,x)=>a+(x.rent?x.val*PATI103[x.k].y:0),0),costY=L.reduce((a,x)=>a+x.val*PATI103[x.k].up,0);
+  const T=(l,v,s,cls)=>`<div class="tile"><small>${l}</small><span class="v ${cls||''}">${v}</span>${s?`<span class="small muted">${s}</span>`:''}</div>`;
+  const mine=L.length?`<div class="tbl-wrap"><table><thead><tr><th>Bene</th><th class="n">Pagato</th><th class="n">Vale oggi</th><th class="n">Costi l'anno</th><th class="n">Affitto l'anno</th><th></th></tr></thead><tbody>${L.map(a=>{const D=PATI103[a.k];return `<tr><td>${PAT103[D.cat].ico} ${esc(D.n)}<br><span class="small muted">dal ${shortDate(a.since)}${a.rent?' · <b>affittato</b>':''}</span></td><td class="n">${fmt(a.buy)}</td><td class="n ${a.val>=a.buy?'good':'bad'}">${fmt(a.val)}</td><td class="n">${fmt(a.val*D.up)}</td><td class="n">${a.rent?fmt(a.val*D.y):'—'}</td><td><div class="row" style="gap:4px;flex-wrap:nowrap">${D.y?`<button class="btn sm" data-act="patrent103" data-v="${a.id}">${a.rent?'Riprendilo':'Affittalo'}</button>`:''}<button class="btn sm ghost" data-act="patsell103" data-v="${a.id}">Vendi (${fmt(a.val*.95)})</button></div></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Non possiedi ancora nulla. Qui sotto trovi cosa puoi comprare con il tuo patrimonio.</p>';
+  const shop=Object.entries(PAT103).map(([cat,C])=>`<details class="stack"><summary><b>${C.ico} ${C.n}</b></summary><div class="stack" style="gap:6px;margin-top:6px">${C.L.map(([id,n,p,up,app,y])=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(n)}</b><br><span class="muted">${fmt(p)} · costi ${pct(up,1)} l'anno · ${app>=0?'si rivaluta':'si svaluta'} del ${pct(Math.abs(app))} l'anno${y?` · se affittato rende il ${pct(y,1)}`:''}</span></span><button class="btn sm ${liq>=p?'primary':''}" data-act="patbuy103" data-v="${id}" ${liq>=p?'':'disabled'}>Compra</button></div>`).join('')}</div></details>`).join('');
+  const H=S.hist103||[];
+  return `<div><p class="eyebrow">Patrimonio · ${esc(S.ceo.first)} ${esc(S.ceo.last)}</p><h2>Il tuo patrimonio personale</h2></div>
+   <section class="card stack"><h3 style="margin:0">Come un'azienda: la tua holding personale</h3><div class="tiles">${T('Liquidità',fmt(liq),'dividendi, bonus e vendite')}${T('Valore dei beni',fmt(val),`${L.length} beni`)}${T('Patrimonio totale',fmt(liq+val))}${T('Affitti l\'anno',fmt(rentY),'al ritmo attuale','good')}${T('Costi l\'anno',fmt(costY),'manutenzione, tasse, assicurazioni')}${T('Risultato '+(2027+yearOf()),fmt(P.inc-P.cost),'affitti meno costi, da gennaio',P.inc-P.cost<0?'bad':'good')}</div></section>
+   <section class="card stack"><h3 style="margin:0">I tuoi beni</h3>${mine}<p class="small muted">Vendendo paghi circa il 5% tra commissioni e spese. Gli immobili, le auto, le barche e il jet si possono affittare: rendono ogni settimana, ma non li usi tu.</p></section>
+   <section class="card stack"><h3 style="margin:0">Compra</h3>${shop}</section>
+   ${vAvStudio()}
+   ${H.length?`<section class="card stack"><h3 style="margin:0">Le tue carriere precedenti</h3>${H.map(h=>`<p class="small"><b>${esc(h.group)}</b> · ${h.years} anni · fatturato ${fmt(h.rr)} · ${esc(h.how)}</p>`).join('')}</section>`:''}`}
+const _vAvStudio103=vAvStudio;
+vAvStudio=function(){return _vAvStudio103().replace('<h3>Il tuo aspetto</h3>','<h3>Il tuo aspetto</h3>')};
+/* scheda nella barra */
+MORE_T.push(['patrimonio','Patrimonio']);NVI.patrimonio='<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/>';
+const _vHeader103=vHeader;
+vHeader=function(){const h=_vHeader103();return h.replace(/(<button class="tab" role="tab" aria-selected="[^"]*" data-act="tab" data-v="carriera">[^<]*<\/button>)/,`$1<button class="tab" role="tab" aria-selected="${UI.tab==='patrimonio'||PT103}" data-act="tab" data-v="patrimonio">Patrimonio</button>`)};
+let PT103=false;
+const _vGame103=vGame;
+vGame=function(){if(S.chair103&&S.phase==='game')return vChair103();if(UI.tab!=='patrimonio')return _vGame103();const of=vCareer;vCareer=vPat103;UI.tab='carriera';PT103=true;let h;try{h=_vGame103()}finally{vCareer=of;UI.tab='patrimonio';PT103=false}
+  h=h.replace(/aria-selected="true"( data-act="tab" data-v="carriera")/,'aria-selected="false"$1').replace(/(aria-current=")true(" data-act="tab" data-v="carriera")/,'$1false$2');return h.replace(/<span class="l">Carriera<\/span>/,'<span class="l">Patrimonio</span>')};
+const _legacy103=legacyScore;legacyScore=function(x){const w=S.wealth;S.wealth=(w||0)+patVal103();try{return _legacy103(x)}finally{S.wealth=w}};
+/* --- 10a. dopo la vendita: riparti comprando una nuova azienda, con patrimonio e storico --- */
+function restart103(){const old=S,h={group:groupLabel(),years:+((absW())/52).toFixed(1),rr:+runRate().toFixed(2),how:S.legacy&&S.legacy.note?S.legacy.note:'Carriera chiusa'};
+  const ceo={...old.ceo,age:(old.ceo.age||42)+Math.floor(absW()/52)};const carry={wealth:old.wealth||0,assets:old.assets103||[],hist:[...(old.hist103||[]),h],diff:old.diff,pat:old.patY103};
+  S=freshState();S.ceo=ceo;S.diff=carry.diff;S.carry103=carry;S.phase='sector';B=bonus(S.ceo);S.rep=B.rep;S.mk=JSON.parse(JSON.stringify(Object.fromEntries(SEC_IDS.map(s=>[s,SECTORS[s].markets]))));
+  MAXC=Math.max(typeof MAXC==='number'?MAXC:2,slotIdx().slots.length+1);UI.confirm=null;UI.modal=null;UI.pick=null;UI.ctx=null;render();scrollTo(0,0);toast('Scegli l\'azienda da comprare con il tuo patrimonio.')}
+const _start103=ACT.start;
+ACT.start=function(d,el){const carry=S.carry103;const r=_start103(d,el);try{if(carry&&S.phase==='game'&&!S.carried103){S.carried103=true;const c=S.companies[0],price=Math.max(.5,companyEV(c)),pay=Math.min(price,carry.wealth*.9),loan=price-pay;
+    S.wealth=carry.wealth-pay;S.assets103=carry.assets;S.hist103=carry.hist;S.patY103=carry.pat;S.debt=(S.debt||0)+loan;delete S.carry103;
+    sendMail({kind:'info',from:'Studio notarile',role:'Atto di acquisto',cid:c.id,subj:`Hai comprato ${c.name}`,body:`Hai acquistato ${c.name} per ${fmt(price)}: ${fmt(pay)} dal tuo patrimonio${loan>0?` e ${fmt(loan)} con un prestito bancario a carico dell'azienda`:''}. Ti restano ${fmt(S.wealth)} liquidi e i tuoi beni personali. Lo storico delle carriere precedenti è nella scheda Patrimonio.`});save();render()}}catch(e){console.error(e)}return r};
+const _vSector103=typeof vSector==='function'?vSector:null;
+/* --- 10b. passa il testimone e resta presidente: vedi solo il CdA ogni tre mesi --- */
+function chairStart103(c,p){S.chair103={name:p.name,pid:p.id,cid:c.id,skill:p.skill,since:absW(),reps:[]};for(const x of S.companies)x.auto=true;logDec(null,`${p.name} è il nuovo amministratore delegato. Tu resti presidente del gruppo.`);UI.tab='gruppo';save();render();scrollTo(0,0)}
+function chairQuarter103(){const C=S.chair103;if(!C)return;const r0=runRate(),e0=ebitdaA(),c0=cashTot(),sv=save;save=()=>{};
+  try{for(let i=0;i<13&&S.phase==='game'&&S.chair103;i++){for(const c of S.companies)shareMul(c,1+(C.skill-60)/4000);nextWeek();
+      for(const m of S.mail){if(m.status!=='open'&&m.status!=='deleg')continue;try{if(m.kind==='event'&&m.ev){const c=cById(m.cid);if(c){const def=evDef(m.ev),q={Q:m.ev.Q},ctx=resolveCtx(c,m.ev.ctx);if(!(m.ev.kind==='p'&&!ctx)){const o=getOpts(def,c,ctx),sc=o.map(z=>{try{return typeof z.s==='function'?z.s(c,q,ctx):(z.s??50)}catch(e){return 50}});resolveMail(m,sc.indexOf(Math.max(...sc)),C.name);m.filed=true;continue}}}}catch(e){}
+        m.status='done';m.out=m.out||`Gestita da ${C.name}, amministratore delegato.`;m.read=true;m.filed=true}}}
+  finally{save=sv}
+  S.wealth=(S.wealth||0)+.25;const r1=runRate(),e1=ebitdaA(),c1=cashTot(),g=r0>0?r1/r0-1:0;
+  const tone=g>.03?'Un trimestre molto buono: il gruppo cresce.':g>-.01?'Un trimestre regolare.':'Un trimestre difficile: i ricavi calano.';
+  C.reps.unshift({w:absW(),r0,r1,e0,e1,c0,c1,tone,div:null});C.reps=C.reps.slice(0,12);save();render();scrollTo(0,0)}
+ACT.chairq103=function(){chairQuarter103()};
+ACT.chairdiv103=function(d){const C=S.chair103,R=C&&C.reps[0];if(!R||R.div!=null)return;const p=+d.v,x=Math.max(0,cashTot())*p,q=capOf().me||1,net=x*q*.74;if(x>0){wAdd(groupW(),-x);S.wealth=(S.wealth||0)+net}R.div=p?`Dividendo deliberato: ${fmt(x)}, a te ${fmt(net)} netti.`:'Nessun dividendo: la cassa resta al gruppo.';logDec(null,R.div);save();render()};
+ACT.chairnew103=function(d){const C=S.chair103;if(!C)return;const c=cById(d.c),x=c&&findPerson(c,d.p);if(!x)return;C.name=x.p.name;C.pid=x.p.id;C.cid=c.id;C.skill=x.p.skill;logDec(null,`Il CdA nomina ${x.p.name} nuovo amministratore delegato.`);UI.confirm=null;save();render()};
+ACT.chairback103=function(){S.chair103=null;logDec(null,'Torni a guidare il gruppo come amministratore delegato.');save();render()};
+ACT.chairsell103=function(){UI.confirm=null;S.chair103=null;ACT.endgo({v:'sell'})};
+function vChair103(){const C=S.chair103,R=C.reps[0],rr=runRate(),eb=ebitdaA(),val=Math.max(0,groupEV()+cashTot()-S.debt);
+  const dirs=S.companies.flatMap(c=>DKEYS.map(k=>c.depts[k].dir).filter(Boolean).map(p=>({p,c}))).sort((a,b)=>b.p.skill-a.p.skill).slice(0,5);
+  const T=(l,v,s)=>`<div class="tile"><small>${l}</small><span class="v">${v}</span>${s?`<span class="small muted">${s}</span>`:''}</div>`;
+  return vHeader()+`<main class="wrap stack" style="padding-bottom:40px">
+   <div><p class="eyebrow">Presidenza · ${esc(groupLabel())} · ${dateOf(absW())}</p><h2>Sei il presidente del gruppo</h2><p class="small muted">L'azienda la guida ${esc(C.name)} (competenza ${Math.round(C.skill)}). Tu vedi il gruppo solo alle riunioni del consiglio, ogni tre mesi.</p></div>
+   <div class="tiles">${T('Fatturato annuo',fmt(rr))}${T('EBITDA annuo',fmt(eb))}${T('Cassa del gruppo',fmt(cashTot()))}${T('Valore del gruppo',fmt(val))}${T('Il tuo patrimonio',fmt((S.wealth||0)+patVal103()))}</div>
+   ${R?`<section class="card stack"><h3 style="margin:0">Ultimo consiglio · ${dateOf(R.w)}</h3><p>${esc(R.tone)} Ricavi da ${fmt(R.r0)} a ${fmt(R.r1)}, EBITDA da ${fmt(R.e0)} a ${fmt(R.e1)}, cassa da ${fmt(R.c0)} a ${fmt(R.c1)}.</p>
+     ${R.div?`<p class="outcome small">${esc(R.div)}</p>`:`<div class="stack" style="gap:6px"><b>Dividendo ai soci</b><div class="row" style="gap:6px">${[[0,'Nessuno'],[.1,'10% della cassa'],[.25,'25% della cassa'],[.5,'50% della cassa']].map(([v,l])=>`<button class="btn sm" data-act="chairdiv103" data-v="${v}">${l}</button>`).join('')}</div></div>`}</section>`:'<section class="card"><p>Il primo consiglio si terrà tra tre mesi.</p></section>'}
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="chairq103">Vai al prossimo consiglio (3 mesi)</button><button class="btn" data-act="chairask103">Cambia amministratore delegato</button><button class="btn" data-act="chairback103">Torna a fare il CEO</button><button class="btn ghost" data-act="chairsellask103">Vendi il gruppo</button></div>
+   ${UI.confirm==='chair:new'?`<section class="card stack"><h3 style="margin:0">Chi nomini?</h3>${dirs.map(({p,c})=>`<button class="opt" data-act="chairnew103" data-p="${p.id}" data-c="${c.id}"><b>${esc(p.name)}</b><span>${esc(c.name)} · competenza ${Math.round(p.skill)}</span></button>`).join('')}</section>`:''}
+   ${UI.confirm==='chair:sell'?`<div class="inline-confirm small">Vendi tutto il gruppo? <button class="btn sm primary" data-act="chairsell103">Vendi</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:''}
+   ${C.reps.length>1?`<section class="card stack"><h3 style="margin:0">Consigli precedenti</h3>${C.reps.slice(1).map(x=>`<p class="small">${shortDate(x.w)} · ${esc(x.tone)} Ricavi ${fmt(x.r1)}${x.div?' · '+esc(x.div):''}</p>`).join('')}</section>`:''}
+   ${vPat103()}</main>`}
+ACT.chairask103=function(){UI.confirm='chair:new';render()};ACT.chairsellask103=function(){UI.confirm='chair:sell';render()};
+/* opzioni nuove nella fine carriera e nella schermata finale */
+const _vEnd103=vEndCareer;
+vEndCareer=function(){let h=_vEnd103();const dirs=S.companies.flatMap(c=>DKEYS.map(k=>c.depts[k].dir).filter(Boolean).map(p=>({p,c}))).sort((a,b)=>b.p.skill-a.p.skill).slice(0,4);
+  h=h.replace('</div>\n   ',`<button class="opt" data-act="endask" data-v="chair" ${dirs.length?'':'disabled'}><b>Nomina un successore e resta presidente</b><span>Un tuo direttore guida il gruppo; tu vedi solo il consiglio ogni tre mesi e decidi dividendi, nomine e vendita.</span></button></div>\n   `);
+  if(UI.confirm==='end:chair')h=h.replace(/<\/section>$/,`<div class="stack" style="gap:6px">${dirs.map(({p,c})=>`<button class="opt" data-act="chairgo103" data-p="${p.id}" data-c="${c.id}"><b>${esc(p.name)}</b><span>${esc(c.name)} · competenza ${Math.round(p.skill)}</span></button>`).join('')}<div><button class="btn sm ghost" data-act="cancel">Annulla</button></div></div></section>`);
+  return h};
+ACT.chairgo103=function(d){const c=cById(d.c),x=c&&findPerson(c,d.p);if(!x)return;UI.confirm=null;chairStart103(c,x.p)};
+const _vFinal103=vFinal;
+vFinal=function(){const h=_vFinal103();const box=`<section class="card stack"><h3 style="margin:0">E adesso?</h3><p class="small">Il tuo patrimonio (${fmt((S.wealth||0)+patVal103())}, beni compresi) resta tuo. Puoi comprare una nuova azienda e ripartire: questa carriera resta salvata e compare nel tuo storico.</p><div class="row"><button class="btn primary" data-act="restart103">Compra una nuova azienda e riparti</button></div></section>`;const i=h.indexOf('<div class="tiles">');return i>0?h.slice(0,i)+box+h.slice(i):h+box};
+ACT.restart103=function(){restart103()};
+/* in presidenza niente licenziamenti del CEO: non sei tu a guidare */
+const _cash103=cash102Week;cash102Week=function(){if(S.chair103)return;return _cash103()};
+const _nextWeek103=nextWeek;
+nextWeek=function(){const r=_nextWeek103();try{pat103Week()}catch(e){console.error(e)}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
