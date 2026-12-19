@@ -7669,6 +7669,7 @@ function lifeEvent(c){const P=[...people(c)].filter(x=>!x.br&&!x.p.away);if(!P.l
     sendMail({kind:'life',lk:k,cid:c.id,pid:p.id,status:'open',deadline:absW()+1,...hrSender(c),subj:`${p.name}: ${LIFE[k].n.toLowerCase()}`,body:`${p.name}, ${ptitle(x).toLowerCase()}, sarà ${k==='mat'?'in congedo':'assente per malattia'} per circa ${wk} settimane. ${p.lv==='dir'?'Il reparto senza la sua guida renderà meno.':'Il team dovrà coprire il lavoro.'}`})}
   else sendMail({kind:'life',lk:k,cid:c.id,pid:p.id,status:'open',deadline:absW()+2,from:p.name,role:ptitle(x),subj:LIFE[k].n,body:k==='pt'?`Per motivi familiari le chiedo di passare a un part-time al 60% per un anno. Ci tengo molto.`:`Per motivi personali vorrei trasferirmi${multi()?' in un\'altra azienda del gruppo':' più vicino a casa'}. Capisco se non è possibile.`})}
 function vLife(m){const c=cById(m.cid),x=c&&findPerson(c,m.pid);let h=mailHead(m);if(!x){if(m.status==='open'){m.status='done';m.out='La persona non è più in azienda.'}return h+`<p class="outcome small">${esc(m.out||'')}</p>`}
+  if(m.status==='open'&&(m.lk==='mat'||m.lk==='sick')&&!x.p.away){m.status='done';m.read=true;m.out=x.p.name+' è già rientrato al lavoro.'}
   if(m.status==='open'){const o=m.lk==='mat'||m.lk==='sick'?[['sub',`Prendi un sostituto temporaneo · ${fmt(x.p.salary/1000*.35)}`,'Il lavoro non si ferma'],['team','Il team copre il lavoro','Morale del team un po\' più basso']]
       :m.lk==='pt'?[['yes','Concedi il part-time','Stipendio e contributo al 60%, morale molto più alto'],['no','Rifiuti','Morale molto più basso, rischio di dimissioni']]
       :[['yes',multi()?'Trasferisci in un\'altra azienda del gruppo':'Accetti: lascerà l\'azienda in buoni rapporti','Perdi la persona qui, ma resta grata'],['no','Chiedi di restare','Morale più basso']];
@@ -7676,7 +7677,7 @@ function vLife(m){const c=cById(m.cid),x=c&&findPerson(c,m.pid);let h=mailHead(m
 const _vMailBody59e=vMailBody;
 vMailBody=function(m){return m.kind==='life'?vLife(m):_vMailBody59e(m)};
 ACT.lifeans=function(d){const m=S.mail.find(z=>z.id===d.m),c=m&&cById(m.cid),x=c&&findPerson(c,m.pid);if(!m||m.status!=='open')return;if(!x){m.status='done';render();return}const p=x.p;let out;
-  if(m.lk==='mat'||m.lk==='sick'){if(d.v==='sub'){inW(c.id,()=>spend(p.salary/1000*.35));p.away.sub=true;out='Arriva un sostituto temporaneo.'}else{x.d.morale=clamp(x.d.morale-4,0,100);out='Il team copre il lavoro.'}}
+  if(m.lk==='mat'||m.lk==='sick'){if(d.v==='sub'){inW(c.id,()=>spend(p.salary/1000*.35));if(p.away)p.away.sub=true;out=p.away?'Arriva un sostituto temporaneo.':'È già rientrato: nessun sostituto necessario.'}else{x.d.morale=clamp(x.d.morale-4,0,100);out='Il team copre il lavoro.'}}
   else if(m.lk==='pt'){if(d.v==='yes'){p.pt=absW()+52;p.salary=Math.round(p.salary*.6);p.morale=clamp(p.morale+15,0,100);out='Part-time concesso per un anno.'}else{p.morale=clamp(p.morale-15,0,100);out='Part-time rifiutato.'}}
   else{if(d.v==='yes'){const others=S.companies.filter(z=>z!==c);if(others.length&&p.lv==='col'){const t=pick(others),s=t.depts[x.k].slots[0];if(s){x.slot.collab=x.slot.collab.filter(q=>q!==p);s.collab.push(p);p.morale=clamp(p.morale+10,0,100);out=`${p.name} si trasferisce in ${t.name}.`}}
       if(!out){removePerson(c,x);out=`${p.name} lascia l'azienda in buoni rapporti.`;S.rep=clamp(S.rep+.5,0,100)}}else{p.morale=clamp(p.morale-10,0,100);out='Richiesta respinta.'}}
@@ -10277,10 +10278,10 @@ vFinal=function(){const h=_vFinal102();if(!S.fired102)return h;const box=`<secti
 const GROW102={facile:1.2,normale:.4,difficile:.18};
 const gw102=()=>Math.pow(1+(GROW102[S.diff||'normale']??.4),1/52)-1;
 const _compute102=compute;
-compute=function(c){const r=_compute102(c);try{if(!r||!c||!(c.dem102>0)||!(r.demand>0))return r;r.dem0=r.demand;const capD=c.dem102*(1+gw102());if(r.demand<=capD)return r;
-  const s0=r.sold||Math.min(r.demand,r.cap||r.demand),s1=Math.min(capD,r.cap||capD),k=s0>0?s1/s0:1;r.demand=capD;
+compute=function(c){const r=_compute102(c);try{if(!r||!c||!(c.dem102>0)||!(r.demand>0))return r;r.dem0=r.demand;const ce=r.calEv?calEv(c,absW()):null,capD=c.dem102*(1+gw102())*(ce?1+ce[4]:1);if(r.demand<=capD)return r;
+  const s0=r.sold||Math.min(r.demand,r.cap||r.demand),s1=Math.min(capD,s0),k=s0>0?s1/s0:1;r.demand=capD;
   if(k<1){const dr=r.rev*(1-k),dv=(r.varC||0)*(1-k);r.rev-=dr;r.varC-=dv;r.ebitda-=dr-dv;r.sold=s1}}catch(e){}return r};
-function grow102Week(){const g=gw102();for(const c of S.companies){const raw=c.last&&(c.last.dem0??c.last.demand);if(!(raw>0))continue;c.dem102=c.dem102>0?Math.min(raw,c.dem102*(1+g)):raw}}
+function grow102Week(){const g=gw102();for(const c of S.companies){const raw=c.last&&(c.last.dem0??c.last.demand);if(!(raw>0))continue;c.dem102=c.dem102>0?Math.max(Math.min(raw,c.dem102*(1+g)),c.dem102*.985):raw}}
 const _nextWeek102=nextWeek;
 nextWeek=function(){const r=_nextWeek102();try{if(S.phase==="game"){grow102Week();easy102Week();cash102Week()}}catch(e){console.error(e)}return r};
 
@@ -10377,6 +10378,25 @@ ACT.restart103=function(){restart103()};
 const _cash103=cash102Week;cash102Week=function(){if(S.chair103)return;return _cash103()};
 const _nextWeek103=nextWeek;
 nextWeek=function(){const r=_nextWeek103();try{pat103Week()}catch(e){console.error(e)}return r};
+
+/* ===== v104: correzioni dal controllo generale ===== */
+function quiet104(f){const sv=save,rd=render;save=()=>{};render=()=>{};try{f()}catch(e){console.error(e)}finally{save=sv;render=rd}}
+function expire104(){const w=absW();for(const m of S.mail){if(m.status!=='open'||m.deadline==null||w<m.deadline)continue;
+  if(m.kind==='life'){quiet104(()=>ACT.lifeans({m:m.id,v:m.lk==='mat'||m.lk==='sick'?'team':'no'}));if(m.status==='open'){m.status='done';m.out='Nessuna risposta.'}m.out='Nessuna risposta in tempo: '+(m.out||'').charAt(0).toLowerCase()+(m.out||'').slice(1);m.filed=true}
+  else if(m.kind==='supcrisis'){const c=cById(m.cid),P=c&&supOf(c);quiet104(()=>ACT.scans({m:m.id,v:P&&P.stock>=1?'stock':'none'}));if(m.status==='open'){m.status='done';m.out='La crisi del fornitore è passata.'}else m.out='Nessuna risposta in tempo, Operation ha deciso: '+(m.out||'').charAt(0).toLowerCase()+(m.out||'').slice(1);m.filed=true}
+  else if(m.kind==='opsfc101'){m.status='done';m.out='Nessuna risposta in tempo: per ora non si assume. Operation tornerà a chiedere se serve.';m.filed=true}
+  else if(m.kind==='calprep'){quiet104(()=>ACT.calok({m:m.id,v:'none'}));if(m.status==='open'){m.status='done'}m.out='Nessuna risposta in tempo: nessuna preparazione per il picco.';m.filed=true}
+  else if(m.kind==='assembly'){if(m.payout==null)m.payout=.3;if(!m.ans)m.ans='ev';quiet104(()=>ACT.asmgo({m:m.id}));if(m.status==='open'){m.status='done';m.out='Assemblea chiusa senza decisioni.'}m.filed=true}}}
+/* pulizia: immobili usciti dal mercato non restano nel salvataggio */
+const _siteRotate104=siteRotate;
+siteRotate=function(){const before=new Set((S.sitesX||[]).map(g=>g.id));const r=_siteRotate104();try{const now=new Set(S.sitesX.map(g=>g.id)),base=new Set(BASE_SITES.map(s=>s.id));
+  for(const id of before)if(!now.has(id)&&!siteBusy(id)){delete SITE_BY[id];if(S.siteSt)delete S.siteSt[id]}
+  if(S.siteSt)for(const id of Object.keys(S.siteSt))if(!base.has(id)&&!now.has(id)&&!siteBusy(id)&&!(S.siteSt[id]&&S.siteSt[id].owner))delete S.siteSt[id]}catch(e){console.error(e)}return r};
+/* una volta sola: il tetto di crescita rovinato dalla versione precedente riparte dalla domanda attuale */
+const _migrate104=migrateState;
+migrateState=function(s){const r=_migrate104.apply(this,arguments);try{const X=s||S;if(X&&X.companies&&!X.fix104d){X.fix104d=true;for(const c of X.companies)delete c.dem102}}catch(e){console.error(e)}return r};
+const _nextWeek104=nextWeek;
+nextWeek=function(){const r=_nextWeek104();try{if(S.phase==='game')expire104()}catch(e){console.error(e)}return r};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
