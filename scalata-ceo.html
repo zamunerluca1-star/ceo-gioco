@@ -10635,6 +10635,53 @@ const _vPat109=vPat103;vPat103=function(){const h=_vPat109();return S.chair103||
 /* nella nuova partenza dopo la vendita il calendario prosegue e la Borsa ti segue */
 const _restart109=restart103;restart103=function(){const cal={t:S.t,week:S.week},port=S.port107,links=S.links109,dyn=S.dyn109;_restart109();if(S.carry103){S.carry103.cal=cal;S.carry103.port=port;S.carry103.links=links;S.carry103.dyn=dyn}};
 
+/* ===== v110: le decisioni possono andare male e peggiorare i numeri ===== */
+const NORISK110=new Set(['repay','taxcr','scf','buyrented','close','closmaint','jandeal','catstake','supbuy','newsite','consol']);
+let SUBJ110=null,FROM110=null;
+function pOk110(c,sk){return clamp(.55+((sk||50)-55)/160+((c&&c.morale!=null?c.morale:60)-60)/500+({facile:.08,normale:0,difficile:-.1}[S.diff||'normale']||0),.25,.85)}
+const g91Of110=k=>k&&k.startsWith('g91_')?G91.find(x=>'g91_'+x.id===k):null;
+const _pr72Run110=pr72Run;
+pr72Run=function(c,k,a,cost,sk){const subj=SUBJ110,from=FROM110;SUBJ110=null;FROM110=null;const out=_pr72Run110(c,k,a,cost,sk);
+  try{if(S.phase!=='game'||NORISK110.has(k)||out==='Lo stabilimento non c\'è più.')return out;const it=g91Of110(k),D=PR72[k];
+    c.prj110=c.prj110||[];c.prj110.push({k,subj:(subj||(it&&it.n)||'Progetto approvato').replace(/^Proposta: /,''),from:from||null,w:absW()+6+Math.floor(Math.random()*10),p:pOk110(c,sk),cost:cost||0,ef:it?it.ef:null,who:D?D.who:'ops'});
+    return out+' I risultati veri si vedranno nelle prossime settimane.'}catch(e){console.error(e);return out}};
+const _pr72ok110=ACT.pr72ok;
+ACT.pr72ok=function(d){const m=S.mail.find(x=>x.id===d.v);if(m){SUBJ110=m.subj;FROM110=m.from}try{return _pr72ok110(d)}finally{SUBJ110=null;FROM110=null}};
+function fx110(c,k,v){c[k]=clamp((c[k]||0)+v,0,100)}
+function prj110Week(c){const L=c.prj110;if(!L||!L.length)return;const w=absW(),due=L.filter(x=>x.w<=w);if(!due.length)return;c.prj110=L.filter(x=>x.w>w);const H=HD105();
+  for(const P of due){const r=Math.random(),who=P.from?` (proposto da ${P.from})`:'';
+    if(r<P.p){logDec(c,`Progetto riuscito: ${P.subj}.`);continue}
+    if(r<P.p+(1-P.p)*.4){const x=P.cost*rnd(.3,.7);if(x>0)inW(c.id,()=>spend(x));sendMail({kind:'info',from:'Controllo di gestione',role:c.name,cid:c.id,subj:`Costi oltre il previsto: ${P.subj}`,body:`Il progetto «${P.subj}»${who} è andato in porto, ma con ritardi e imprevisti: è costato ${fmt(x)} in più del previsto.`});continue}
+    const x=P.cost*rnd(.2,.6);if(x>0)inW(c.id,()=>spend(x));const bad=[];const e=P.ef;
+    if(e){if(e.share){shareMul(c,1-e.share*rnd(.8,1.5)*H);bad.push('abbiamo perso clienti')}if(e.b){fx110(c,'brand',-e.b*1.2*H);bad.push('il marchio ne esce peggio')}if(e.e){fx110(c,'eff',-e.e*1.2*H);bad.push('l\'efficienza è calata')}if(e.q){fx110(c,'quality',-e.q*1.2*H);bad.push('la qualità è peggiorata')}if(e.m){fx110(c,'morale',-e.m*1.5*H);bad.push('il personale è scontento')}}
+    else if(P.who==='cfo'){const y=P.cost*rnd(.3,.8);if(y>0)inW(c.id,()=>spend(y));bad.push(`abbiamo perso altri ${fmt(y)}`)}
+    else{fx110(c,'eff',-rnd(2,5)*H);fx110(c,'quality',-rnd(1,3)*H);shareMul(c,1-rnd(.01,.03)*H);bad.push('la produzione si è inceppata, l\'efficienza e la qualità sono calate','qualche consegna in ritardo ci è costata clienti')}
+    fx110(c,'morale',-3*H);c.last=compute(c);
+    sendMail({kind:'info',from:'Controllo di gestione',role:c.name,cid:c.id,keep92:true,subj:`Progetto fallito: ${P.subj}`,body:`Il progetto «${P.subj}»${who} non ha funzionato: ${bad.join(', ')}. In più abbiamo speso ${fmt(x)} oltre il previsto, e il morale è sceso.\n\nNon tutte le proposte vanno bene: conta molto la competenza di chi le porta avanti.`})}}
+/* nella proposta si vede quanto è rischiosa */
+const _vPr72110=vPr72Body;
+vPr72Body=function(m){const h=_vPr72110(m);try{if(m.status!=='open'||NORISK110.has(m.pk))return h;const c=cById(m.cid);if(!c)return h;const p=pOk110(c,m.sk),it=g91Of110(m.pk);
+    const lv=p>=.7?['alta','good']:p>=.5?['media','warn']:['bassa','bad'];const risk=it&&it.ef?[it.ef.share?'clienti':'',it.ef.b?'marchio':'',it.ef.e?'efficienza':'',it.ef.q?'qualità':'',it.ef.m?'morale':''].filter(Boolean).join(', '):PR72[m.pk]&&PR72[m.pk].who==='cfo'?'cassa':'efficienza, qualità, consegne';
+    return h+`<p class="small">Probabilità di riuscita: <b class="${lv[1]}">${lv[0]}</b> (dipende dalla competenza di chi la propone, ${Math.round(m.sk||50)}, e dal morale). Se va male: costi in più e peggiorano ${risk||'i risultati'}, oltre al morale.</p>`}catch(e){return h}};
+/* i direttori a volte sbagliano: più è bassa la competenza, più spesso */
+function err110(sk){return clamp((72-(sk||50))/90+(HD105()-1)*.15,.04,.5)}
+const _delDo110=delDo106;
+delDo106=function(m){const D=del106(),c=cById(m.cid);if(!c)return _delDo110(m);let d=null,v=null,act=null,lab='';
+  try{if(D.people&&m.kind==='life'){d=dirOf106(c,['hr']);const x=findPerson(c,m.pid);if(d&&x&&Math.random()<err110(d.skill)){v=m.lk==='mat'||m.lk==='sick'?'team':m.lk==='pt'?'no':(x.p.lv==='dir'?'yes':'no');act=()=>ACT.lifeans({m:m.id,v});lab={team:'Il team copre il lavoro',no:'Richiesta respinta',yes:'Trasferimento accettato'}[v]}}
+    else if(D.people&&m.kind==='hreq'){d=dirOf106(c,['hr']);if(d&&Math.random()<err110(d.skill)){act=()=>ACT.hrans({m:m.id,v:'all'});lab='Procedi con tutte le persone richieste'}}
+    else if(D.ops&&m.kind==='calprep'){d=dirOf106(c,['ops','sales']);if(d&&Math.random()<err110(d.skill)){v='none';act=()=>ACT.calok({m:m.id,v});lab='Nessuna preparazione'}}
+    else if(D.ops&&m.kind==='capfix'){d=dirOf106(c,['ops']);if(d&&Math.random()<err110(d.skill)){v='none';act=()=>ACT.capans({m:m.id,v});lab='Non facciamo nulla'}}
+    else if(D.ops&&m.kind==='supcrisis'){d=dirOf106(c,['ops']);if(d&&Math.random()<err110(d.skill)){v='none';act=()=>ACT.scans({m:m.id,v});lab='Aspettiamo'}}
+    else if(D.pr&&m.kind==='pr85'){d=dirOf106(c,['mkt','sales']);const o=(PRT85[m.t]||{o:[]}).o;if(d&&Math.random()<err110(d.skill)){v=o.includes('hard')?'hard':o.includes('iro')?'iro':null;if(v){act=()=>ACT.pr85({m:m.id,v});lab=PRO85[v]?PRO85[v][0]:v}}}
+    if(act){quiet104(act);if(m.status!=='open'){m.by=d.name;m.choice=lab;m.read=true;m.filed=true;m.dg95p=true;m.del106=true;m.err110=true;return}}}catch(e){console.error(e)}
+  return _delDo110(m)};
+/* imprevisti: una scelta sbagliata (tua, di un direttore o del DG) pesa davvero */
+const _resolve110=resolveMail;
+resolveMail=function(m,i,by,fs){const r=_resolve110.apply(this,arguments);try{if(m&&m.status==='done'&&m.score!=null&&m.score<40&&!m.bad110&&S.phase==='game'){m.bad110=true;const c=cById(m.cid);
+    if(c){const k=(40-m.score)/40*HD105();fx110(c,'morale',-4*k);fx110(c,'brand',-3*k);shareMul(c,1-.02*k);c.last=compute(c);m.out=(m.out||'')+' Col senno di poi non è stata una buona scelta: morale, marchio e clienti ne risentono.'}}}catch(e){console.error(e)}return r};
+const _nextWeek110=nextWeek;
+nextWeek=function(){const r=_nextWeek110();try{if(S.phase==='game')for(const c of S.companies)prj110Week(c)}catch(e){console.error(e)}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
