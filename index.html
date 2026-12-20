@@ -10818,6 +10818,26 @@ const _vLinks112=vLinks109;vLinks109=function(){let h=_vLinks112();if(S.visit112
 /* se una carriera viene aperta direttamente durante una visita, la visita finisce */
 const _go112=ACT.go109;ACT.go109=function(d){const r=_go112(d);try{if(S.visit112){delete S.visit112;save()}}catch(e){}return r};
 
+/* ===== v113: l'esperienza da CEO si somma in tutte le aziende ===== */
+const startW113=()=>S.st113!=null?S.st113:(S.hist&&S.hist.length&&S.hist[0].t!=null?Math.max(0,(S.hist[0].t+1)*13):0);
+function ceoSteps113(){const me=groupLabel(),by={};for(const h of S.hist103||[]){if(!h||!h.group||h.group===me)continue;by[h.group]=Math.max(by[h.group]||0,+h.years||0)}
+  const cur=Math.max(0,(absW()-startW113())/52);return {list:[...Object.entries(by).map(([g,y])=>({g,y})),{g:me,y:cur,now:true}],tot:Object.values(by).reduce((a,b)=>a+b,0)+cur}}
+const y113=y=>y.toLocaleString('it-IT',{maximumFractionDigits:1});
+/* gli anni da Direttore Operation restano quelli iniziali: la carriera da CEO si conta a parte */
+function fix113(){if(S.fx113||S.phase!=='game')return;S.fx113=true;let ys=[S.ceo.years||8];for(const l of S.links109||[]){try{const T=loadSlot(l.slot,'auto');if(T&&T.ceo&&T.ceo.years)ys.push(T.ceo.years)}catch(e){}}S.ceo.years=Math.min(...ys)}
+const _vCert113=vCert;
+vCert=function(){let h=_vCert113();if(!S||S.phase!=='game')return h;try{fix113();const X=ceoSteps113();
+    h=h.replace(/<dt>Reputazione iniziale<\/dt><dd>[^<]*<\/dd>/,`<dt>Esperienza da CEO</dt><dd style="font-family:var(--f-body)">${y113(X.tot)} anni${X.list.length>1?` <span class="small muted">(${X.list.map(z=>`${esc(z.g)} ${y113(z.y)}`).join(' · ')})</span>`:''}</dd><dt>Reputazione</dt><dd>${Math.round(S.rep)}/100</dd>`);
+    h=h.replace('<p class="eyebrow">Nomina ad amministratore delegato</p>',`<p class="eyebrow">Amministratore delegato · ${esc(groupLabel())}</p>`)}catch(e){console.error(e)}return h};
+/* la nuova azienda segna la data d'ingresso; gli anni non si mescolano più con quelli da Direttore Operation */
+const _buy113=ACT.buy111;ACT.buy111=function(d){const C=S.carry103,oy=S.ceo&&S.ceo.years;const r=_buy113(d);try{if(C&&S.phase==='game'){S.st113=absW();if(oy)S.ceo.years=oy;S.fx113=true;save()}}catch(e){console.error(e)}return r};
+const _purseSet113=purseSet109;purseSet109=function(X,P){const y=X.ceo&&X.ceo.years;_purseSet113(X,P);if(X.ceo&&y)X.ceo.years=Math.min(y,X.ceo.years||y)};
+/* nella scheda Carriera le tappe mostrano gli anni da CEO in ogni azienda */
+vSteps112=function(){const X=ceoSteps113();if(X.list.length<2)return '';
+  return `<section class="card stack"><h3 style="margin:0">Le tappe della tua carriera</h3><p class="small" style="margin:0">Direttore Operation per ${S.ceo.years} anni, poi amministratore delegato per ${y113(X.tot)} anni in tutto.</p>
+   ${X.list.map(z=>`<p class="small" style="margin:0"><b>${esc(z.g)}</b> · ${z.now?'la guidi ora':'ora sei presidente'} · ${y113(z.y)} anni da CEO</p>`).join('')}
+   <p class="small muted" style="margin:0">Esperienza, livello, traguardi, reputazione e notorietà sono tuoi: ti seguono in ogni azienda.</p></section>`};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
