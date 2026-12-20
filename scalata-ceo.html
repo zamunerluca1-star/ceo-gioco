@@ -10925,6 +10925,17 @@ const _bvgo117=ACT.bvgo;ACT.bvgo=function(){const V=UI.bv;const r=_bvgo117.apply
       if(ok){S.boardAmt117=S.boardAmt117||{};S.boardAmt117[V.key]=amt111(V.label)}else{S.boardNo=S.boardNo||{};S.boardNo.debt117=absW()+4}save()}}catch(e){console.error(e)}return r};
 const _bvdone117=ACT.bvdone;ACT.bvdone=function(){const V=UI.bv;const r=_bvdone117.apply(this,arguments);try{if(V&&V.op==='loan'&&V.res&&V.res.filter(Boolean).length>=2)debtNote117(amt111(V.label));if(V&&V.op==='loan'&&S.boardOK){delete S.boardOK[V.key];if(S.boardAmt117)delete S.boardAmt117[V.key];save()}}catch(e){}return r};
 
+/* ===== v118: organico giudicato sulla produzione propria, non su quella fatta da altre aziende del gruppo ===== */
+const _eval118=evalCompany;
+evalCompany=function(c){const ev=_eval118(c);try{const it=ev&&ev.items&&ev.items.find(x=>x.k==='Organico');const r=c.last||compute(c);if(!it||!r||!(r.cap>0))return ev;
+    const own=Math.max(0,r.demand-(r.xIn||0)+(r.xOut||0)),capOwn=Math.max(1e-9,r.capRaw??r.cap),u=own/capOwn;
+    let hot=[];try{if(typeof plantR==='function'&&(c.sites||[]).length){const ps=[{n:'Stabilimento principale',p:_plantOf32(c)},...plSites32(c).map(s=>({n:SITE_BY[s.sid]?SITE_BY[s.sid].city:'uno stabilimento',p:s.plant}))];for(const x of ps){const R=x.p&&plantR(c,x.p,r);if(R&&R._plant&&R.util>1)hot.push(x.n)}}}catch(e){}
+    const s=u>1.06?clamp(100-(u-1.06)*300,0,100):u<.82?clamp(100-(.82-u)*300,0,100):100;
+    let tip=u>1.06?`Personale insufficiente: perdi il ${pct(1-1/u)} della domanda. Decidi un piano di assunzioni.`:u<.82?'Troppo personale rispetto alla domanda: costi inutili.':'Organico ben dimensionato sulla domanda.';
+    if(r.xIn>0&&u>.92)tip+=` Un'altra azienda del gruppo produce per voi il ${pct(r.xIn/Math.max(1e-9,r.demand))} degli ordini perché le vostre linee non bastano.`;
+    if(hot.length&&u<.92)tip=`Linee sature in ${hot.join(', ')}, ma nel complesso c'è personale libero (${pct(u)} della capacità): sposta carico verso gli altri stabilimenti da “Carico di lavoro”, invece di assumere.`;
+    ev.score=Math.round(ev.score+(s-it.s)*.2);it.s=s;it.tip=tip}catch(e){console.error(e)}return ev};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
