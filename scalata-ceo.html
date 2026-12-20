@@ -10612,11 +10612,11 @@ const _start109=ACT.start;
 ACT.start=function(d,el){const carry=S.carry103;const r=_start109(d,el);try{if(carry&&S.phase==='game'){if(carry.cal&&carry.cal.t>S.t){const dt=carry.cal.t-S.t;S.t=carry.cal.t;S.week=carry.cal.week;for(const h of S.hist||[])h.t+=dt}
       if(carry.port)S.port107=carry.port;if(carry.links)S.links109=carry.links;if(carry.dyn)S.dyn109=carry.dyn;S.carried103=true;save();render()}}catch(e){console.error(e)}return r};
 /* recupera il tempo passato altrove: l'amministratore delegato ha guidato il gruppo */
-function catchUp109(weeks){const C=S.chair103;if(!C||weeks<=0)return 0;const P=purse109(S);purseEmpty109(S);const sv=save,rd=render;save=()=>{};render=()=>{};let n=0,r0=runRate();
+function catchUp109(weeks){const C=S.chair103;if(!C||weeks<=0)return 0;const P=purse109(S);purseEmpty109(S);const sv=save,rd=render;save=()=>{};render=()=>{};let n=0,r0=runRate(),e0=ebitdaA(),c0=cashTot();
   try{for(;n<Math.min(weeks,260)&&S.phase==='game';n++){for(const c of S.companies)shareMul(c,1+(C.skill-60)/4000);nextWeek();
       for(const m of S.mail){if(m.status!=='open'&&m.status!=='deleg')continue;try{if(m.kind==='event'&&m.ev){const c=cById(m.cid);if(c){const def=evDef(m.ev),q={Q:m.ev.Q},ctx=resolveCtx(c,m.ev.ctx);if(!(m.ev.kind==='p'&&!ctx)){const o=getOpts(def,c,ctx),sc=o.map(z=>{try{return typeof z.s==='function'?z.s(c,q,ctx):(z.s??50)}catch(e){return 50}});resolveMail(m,sc.indexOf(Math.max(...sc)),C.name);m.filed=true;continue}}}}catch(e){}
         m.status='done';m.out=m.out||`Gestita da ${C.name}, amministratore delegato.`;m.read=true;m.filed=true}
-      if(n%13===12){const r1=runRate();C.reps.unshift({w:absW(),r0,r1,e0:ebitdaA(),e1:ebitdaA(),c0:cashTot(),c1:cashTot(),tone:r1>r0*1.03?'Un trimestre molto buono: il gruppo cresce.':r1>r0*.99?'Un trimestre regolare.':'Un trimestre difficile: i ricavi calano.',div:'Consiglio tenuto in tua assenza.'});C.reps=C.reps.slice(0,12);r0=r1}}}
+      if(n%13===12){const r1=runRate();C.reps.unshift({w:absW(),r0,r1,e0,e1:ebitdaA(),c0,c1:cashTot(),tone:r1>r0*1.03?'Un trimestre molto buono: il gruppo cresce.':r1>r0*.99?'Un trimestre regolare.':'Un trimestre difficile: i ricavi calano.',div:'Consiglio tenuto in tua assenza.'});C.reps=C.reps.slice(0,12);r0=r1;e0=ebitdaA();c0=cashTot()}}}
   finally{save=sv;render=rd}const fee=.25*Math.floor(n/13);purseSet109(S,P);S.wealth+=fee;return n}
 ACT.goask109=function(d){UI.confirm='go109:'+d.v;render()};
 ACT.go109=function(d){const tgt=d.v,T=loadSlot(tgt,'auto');if(!T||!T.companies){toast('Non riesco ad aprire quella carriera.');return}
@@ -10825,6 +10825,53 @@ vSteps112=function(){const X=ceoSteps113();if(X.list.length<2)return '';
   return `<section class="card stack"><h3 style="margin:0">Le tappe della tua carriera</h3><p class="small" style="margin:0">Direttore Operation per ${S.ceo.years} anni, poi amministratore delegato per ${y113(X.tot)} anni in tutto.</p>
    ${X.list.map(z=>`<p class="small" style="margin:0"><b>${esc(z.g)}</b> · ${z.now?'la guidi ora':'ora sei presidente'} · ${y113(z.y)} anni da CEO</p>`).join('')}
    <p class="small muted" style="margin:0">Esperienza, livello, traguardi, reputazione e notorietà sono tuoi: ti seguono in ogni azienda.</p></section>`};
+
+/* ===== v114: da presidente decidi solo in consiglio; le decisioni operative sono dell'AD ===== */
+const DIR114={growth:{n:'Crescita',d:'Più clienti e mercati, anche a costo di margini un po\' più bassi.'},profit:{n:'Redditività',d:'Tagliare i costi e migliorare l\'EBITDA, anche crescendo meno.'},safe:{n:'Prudenza',d:'Ridurre il debito e tenere cassa, rinunciando a qualche occasione.'},brand:{n:'Qualità e marchio',d:'Investire su prodotto e immagine: costa, ma rende nel tempo.'},people:{n:'Persone',d:'Morale e competenze del personale, con costi un po\' più alti.'}};
+const yr114=()=>+((/\d{4}/.exec(dateOf(absW()))||[0])[0]);
+/* effetto settimanale delle direttive mentre guida l'AD */
+const _nw114=nextWeek;
+nextWeek=function(){const r=_nw114.apply(this,arguments);try{const C=S.chair103,D=C&&C.dir114;if(D&&S.phase==='game'){for(const c of S.companies){
+      if(D.p==='growth'){shareMul(c,1.0012);c.ovBase*=1.0004}
+      else if(D.p==='profit'){shareMul(c,.9996);c.ovBase*=.9993}
+      else if(D.p==='safe'){shareMul(c,.9997)}
+      else if(D.p==='brand'){fx110(c,'brand',.08);fx110(c,'quality',.05);c.ovBase*=1.0002}
+      else if(D.p==='people'){fx110(c,'morale',.1);c.ovBase*=1.0002}}
+    if(D.p==='safe'&&S.debt>0){const x=Math.min(S.debt,Math.max(0,cashTot())*.004);if(x>0){wAdd(groupW(),-x);S.debt-=x}}}}catch(e){console.error(e)}return r};
+/* la visita: l'AD ha già deciso tutto, a te resta il consiglio */
+ACT.visit112=function(d){const tgt=d.v;if(S.visit112){toast('Sei già in visita: prima torna all\'azienda che guidi.');return}const T=loadSlot(tgt,'auto');if(!T||!T.companies){toast('Non riesco ad aprire quella azienda.');return}
+  const curSlot=S.slot,curName=groupLabel(),wNow=absW(),P=purse109(S);purseEmpty109(S);writeSave('auto');
+  S=T;S.slot=tgt;migrateState(S);B=bonus(S.ceo);if(!S.chair103)chairAuto109();purseSet109(S,P);const C=S.chair103,nr=C.reps.length,top=C.reps[0];
+  const ot=toast;toast=()=>{};let n=0;try{n=catchUp109(Math.max(0,wNow-absW()))}finally{toast=ot}
+  for(const m of S.mail)if(m.status==='open'||m.status==='deleg'){m.status='done';m.out=m.out||`Gestita da ${C.name}, amministratore delegato.`;m.by=m.by||C.name;m.read=true;m.filed=true}
+  if(C.reps[0]&&C.reps[0]!==top&&n>0)C.reps[0].div=null;
+  C.seen114=wNow-n;S.visit112={back:curSlot,name:curName};S.away109=absW();UI.vt114='cda';UI.modal=null;UI.confirm=null;writeSave('auto');render();scrollTo(0,0)};
+ACT.vt114=function(d){UI.vt114=d.v;UI.confirm=null;render()};
+ACT.dir114=function(d){const C=S.chair103;if(!C||!DIR114[d.v])return;C.dir114={p:d.v,y:yr114(),w:absW()};logDec(null,`Direttive del presidente per il ${yr114()}: ${DIR114[d.v].n.toLowerCase()}.`);save();render();toast(`${C.name} seguirà le direttive: ${DIR114[d.v].n}.`)};
+/* in visita si possono usare solo le azioni del presidente */
+const OKV114=new Set(['vback112','vt114','dir114','chairdiv103','chairask103','chairnew103','cancel','closemodal','savemenu','ctx','dash','msel','mfold']);
+for(const k of Object.keys(ACT)){const f=ACT[k];if(typeof f!=='function'||OKV114.has(k))continue;ACT[k]=function(){if(S&&S.visit112&&S.phase==='game'){toast(`Sei il presidente: queste decisioni le prende ${S.chair103?S.chair103.name:'l\'amministratore delegato'}. Tu decidi in consiglio.`);return}return f.apply(this,arguments)}}
+const clean114=h=>h.replace(/data-act="([^"]+)"/g,(m,k)=>OKV114.has(k)?m:'disabled data-off="1"');
+function vVisit114(){const C=S.chair103,V=S.visit112,t=UI.vt114||'cda',D=C.dir114,y=yr114();
+  let ch=vChair103();const a=ch.search(/<main[^>]*>/),b=ch.lastIndexOf('</main>');ch=a>=0&&b>a?ch.slice(ch.indexOf('>',a)+1,b):ch;
+  try{ch=ch.replace(vPat103(),'').replace(vLinks109(),'')}catch(e){}ch=ch.replace(/<p[^>]*>[^<]*nella posta[^<]*<\/p>/g,'').replace(/<[a-z]+[^>]*>[^<]*la trovi nella posta[^<]*<\/[a-z]+>/g,'');
+  ch=ch.replace(/<button class="btn primary" data-act="chairq103">[^<]*<\/button>/,'').replace(/<button class="btn" data-act="chairback103">[^<]*<\/button>/,'').replace(/<button class="btn ghost" data-act="chairsellask103">[^<]*<\/button>/,'')
+    .replace(/<div><p class="eyebrow">Presidenza[\s\S]*?<\/div>/,'').replace(/<div class="tiles">/,'<div class="tiles">');
+  const dirCard=`<section class="card stack"><div class="row between" style="gap:8px"><h3 style="margin:0">Direttive per il ${y}</h3>${D?`<span class="pill ${D.y===y?'good':'warn'}">${D.y===y?'Date':'Da rinnovare'}</span>`:'<span class="pill warn">Da dare</span>'}</div>
+    <p class="small muted">Il presidente non decide le singole questioni: indica all'amministratore delegato la priorità dell'anno. ${esc(C.name)} la seguirà in tutte le sue scelte.</p>
+    ${D?`<p class="small">Direttiva attuale (${D.y}): <b>${DIR114[D.p].n}</b>. ${DIR114[D.p].d}</p>`:''}
+    <div class="stack" style="gap:6px">${Object.entries(DIR114).map(([k,x])=>`<button class="opt" data-act="dir114" data-v="${k}" aria-pressed="${D&&D.p===k&&D.y===y}"><b>${x.n}</b><span>${x.d}</span></button>`).join('')}</div></section>`;
+  const since=C.seen114!=null?C.seen114:absW()-13;const done=S.mail.filter(m=>m.w>=since&&m.status==='done'&&(m.choice||m.out)).slice(-40).reverse();
+  const decs=`<section class="card stack"><h3 style="margin:0">Le decisioni di ${esc(C.name)}</h3><p class="small muted">Le ha prese l'amministratore delegato. Tu puoi leggerle; se non ti convince come guida, in consiglio puoi cambiarlo.</p>
+    ${done.length?done.map(m=>`<div class="stack" style="gap:2px;border-top:1px solid var(--line);padding-top:6px"><b class="small">${esc(m.subj||'')}</b><span class="small muted">${shortDate(m.w)}${m.choice?` · scelta: ${esc(m.choice)}`:''}</span>${m.out?`<span class="small">${esc(String(m.out).slice(0,260))}</span>`:''}</div>`).join(''):'<p class="small muted">Nessuna decisione dall\'ultima visita.</p>'}</section>`;
+  let and='';try{and=clean114(vHistory())}catch(e){and='<p class="small muted">Andamento non disponibile.</p>'}
+  let hd=vHeader().replace(/<nav class="tabs"[\s\S]*?<\/nav>/,'');hd=clean114(hd);
+  const tabs=[['cda','Consiglio'],['and','Andamento'],['dec','Decisioni dell\'AD']];
+  return hd+`<main class="wrap stack" style="padding-bottom:40px">
+   <section class="card row between" style="gap:10px;border-color:var(--accent)"><div><p class="eyebrow">Presidenza · ${esc(groupLabel())} · ${dateOf(absW())}</p><span class="small">Sei il presidente: le decisioni le prende <b>${esc(C.name)}</b> (competenza ${Math.round(C.skill)}). Tu partecipi al consiglio, decidi il dividendo, dai le direttive per l'anno e, se serve, cambi l'amministratore delegato.</span></div><button class="btn primary" data-act="vback112">Torna a ${esc(V.name)}</button></section>
+   <div class="pills">${tabs.map(([k,l])=>`<button class="pickbtn" data-act="vt114" data-v="${k}" aria-pressed="${t===k}">${l}</button>`).join('')}</div>
+   ${t==='cda'?dirCard+clean114(ch):t==='and'?and:decs}</main>`}
+const _vGame114=vGame;vGame=function(){if(S.visit112&&S.phase==='game'&&S.chair103){try{fix112()}catch(e){}return vVisit114()}return _vGame114()};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
