@@ -10907,6 +10907,24 @@ vCeoGrowth=function(){const h=_vCeoG116(),G=ceoG();if(G.redist116)return h;const
 ACT.redistask116=function(){UI.confirm='redist116';render()};
 ACT.redist116=function(){const G=ceoG();if(G.redist116)return;const tot=Math.max(G.lvl||0,(G.pts||0)+skSum115(G));for(const k in G.sk)G.sk[k]=0;G.pts=tot;G.redist116=true;B=bonus(S.ceo);UI.confirm=null;logDec(null,`Competenze da CEO azzerate: ${tot} punti da riassegnare.`);save();render()};
 
+/* ===== v117: il CdA sui prestiti non si aggira ===== */
+const debtLock117=()=>S.boardNo&&S.boardNo.debt117>absW()?S.boardNo.debt117:0;
+const debtRecent117=()=>(S.debtLog117||[]).filter(x=>x.w>absW()-13).reduce((a,x)=>a+x.v,0);
+function debtNote117(v){S.debtLog117=[...(S.debtLog117||[]).filter(x=>x.w>absW()-13),{w:absW(),v}]}
+function debtWrap117(k,key,lbl){const f=ACT[k];if(typeof f!=='function')return;
+  ACT[k]=function(d){const v=+d.v;if(!(v>0))return f.apply(this,arguments);const L=debtLock117();
+    if(L){toast(`Il CdA ha appena bocciato un nuovo debito: niente prestiti né obbligazioni fino al ${shortDate(L)}, nemmeno più piccoli.`);return}
+    const thr=Math.max(.5,ebitdaA()*.5),rec=debtRecent117(),run=()=>{const d0=S.debt||0,b0=(S.bonds||[]).length;const r=f.call(this,d);if((S.debt||0)>d0+1e-9||(S.bonds||[]).length>b0)debtNote117(v);return r};
+    if(v<thr&&rec+v>=thr){if(boardNeed('loan',key,`${lbl} ${fmt(v)} (con quelli delle ultime settimane fanno ${fmt(rec+v)})`,run))return}
+    return run()}}
+debtWrap117('loan','loan','Un prestito di');debtWrap117('bondgo','bond','Un prestito obbligazionario di');
+/* l'approvazione vale solo per la cifra votata, e una volta sola */
+const _bNeed117=boardNeed;boardNeed=function(op,key,label,cont){if(op==='loan'){if(debtLock117()){toast(`Il CdA ha appena bocciato un nuovo debito: riprova dal ${shortDate(debtLock117())}.`);return true}
+    const v=amt111(label),A=S.boardAmt117||{};if(S.boardOK&&S.boardOK[key]&&!(A[key]>=v-1e-9))delete S.boardOK[key]}return _bNeed117(op,key,label,cont)};
+const _bvgo117=ACT.bvgo;ACT.bvgo=function(){const V=UI.bv;const r=_bvgo117.apply(this,arguments);try{if(V&&V.op==='loan'&&V.res){const ok=V.res.filter(Boolean).length>=2;
+      if(ok){S.boardAmt117=S.boardAmt117||{};S.boardAmt117[V.key]=amt111(V.label)}else{S.boardNo=S.boardNo||{};S.boardNo.debt117=absW()+4}save()}}catch(e){console.error(e)}return r};
+const _bvdone117=ACT.bvdone;ACT.bvdone=function(){const V=UI.bv;const r=_bvdone117.apply(this,arguments);try{if(V&&V.op==='loan'&&V.res&&V.res.filter(Boolean).length>=2)debtNote117(amt111(V.label));if(V&&V.op==='loan'&&S.boardOK){delete S.boardOK[V.key];if(S.boardAmt117)delete S.boardAmt117[V.key];save()}}catch(e){}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
