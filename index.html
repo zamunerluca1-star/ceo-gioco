@@ -10885,6 +10885,20 @@ function vVisit114(){const C=S.chair103,V=S.visit112,t=UI.vt114||'cda',D=C.dir11
    ${t==='cda'?dirCard+clean114(ch):t==='and'?and:decs}</main>`}
 const _vGame114=vGame;vGame=function(){if(S.visit112&&S.phase==='game'&&S.chair103){try{fix112()}catch(e){}return vVisit114()}return _vGame114()};
 
+/* ===== v115: le competenze da CEO (stelle) non si perdono passando da un'azienda all'altra ===== */
+const skSum115=g=>Object.values((g&&g.sk)||{}).reduce((a,b)=>a+(+b||0),0);
+function cgMerge115(a,b){if(!a||!a.sk)return b?JSON.parse(JSON.stringify(b)):a;if(!b||!b.sk)return a;
+  const base=((a.lvl||0)>(b.lvl||0)||((a.lvl||0)===(b.lvl||0)&&(a.xp||0)>=(b.xp||0)))?a:b,o=JSON.parse(JSON.stringify(base));
+  o.sk={};for(const k of new Set([...Object.keys(a.sk),...Object.keys(b.sk)]))o.sk[k]=Math.min(3,Math.max(+a.sk[k]||0,+b.sk[k]||0));
+  const tot=Math.max((a.pts||0)+skSum115(a),(b.pts||0)+skSum115(b),o.lvl||0);o.pts=Math.max(0,tot-skSum115(o));o.coach=Math.max(+a.coach||0,+b.coach||0);return o}
+const _purseSet115=purseSet109;purseSet109=function(X,P){const old=X.cg;_purseSet115(X,P);if(old&&X.cg!==old)X.cg=cgMerge115(old,X.cg)};
+/* recupero: cerco le stelle in tutti i salvataggi della stessa persona */
+function fix115(){if(S.fx115||S.phase!=='game'||!S.slot||!S.ceo)return;S.fx115=true;const me=(S.ceo.first||'')+'|'+(S.ceo.last||'');let g=S.cg||null;const before=JSON.stringify(g);
+  for(const s of slotIdx().slots)for(const k of ['auto',...(s.manual||[]).map(m=>m.k)]){if(s.id===S.slot&&k==='auto')continue;let T=null;try{T=loadSlot(s.id,k)}catch(e){}
+    if(T&&T.ceo&&((T.ceo.first||'')+'|'+(T.ceo.last||''))===me&&T.cg)g=cgMerge115(g,T.cg)}
+  if(g&&JSON.stringify(g)!==before){S.cg=g;B=bonus(S.ceo);try{save()}catch(e){}}}
+const _vGame115=vGame;vGame=function(){try{fix115()}catch(e){console.error(e)}return _vGame115()};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
