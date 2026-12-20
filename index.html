@@ -10694,6 +10694,79 @@ resolveMail=function(m,i,by,fs){const r=_resolve110.apply(this,arguments);try{if
 const _nextWeek110=nextWeek;
 nextWeek=function(){const r=_nextWeek110();try{if(S.phase==='game')for(const c of S.companies)prj110Week(c)}catch(e){console.error(e)}return r};
 
+/* ===== v111: una sola carriera, mercato delle aziende da comprare col patrimonio, CdA che ragiona ===== */
+/* --- una carriera sola nell'elenco: le aziende collegate si vedono da "Le tue aziende" --- */
+const _writeSave111=writeSave;
+writeSave=function(k,name){const ok=_writeSave111(k,name);try{if(ok&&k==='auto'&&S&&S.slot){const ix=slotIdx(),s=ix.slots.find(x=>x.id===S.slot);if(s){const d=S.dyn109||null,a=S.away109!=null?S.away109:null;if(s.dyn109!==d||s.away109!==a){s.dyn109=d;s.away109=a;putIdx(ix)}}}}catch(e){console.error(e)}return ok};
+function fillDyn111(){const ix=slotIdx();let ch=false;for(const s of ix.slots){if(s.dyn109!==undefined)continue;const T=loadSlot(s.id,'auto');s.dyn109=T&&T.dyn109||null;s.away109=T&&T.away109!=null?T.away109:null;ch=true}if(ch)putIdx(ix);return ix}
+function visSlots111(L){return L.filter(s=>!(s.dyn109&&s.away109!=null&&L.some(o=>o!==s&&o.dyn109===s.dyn109&&o.away109==null)))}
+const hiddenN111=()=>{const L=slotIdx().slots;return L.length-visSlots111(L).length};
+const _vIntro111=vIntro;
+vIntro=function(){let ix;try{ix=fillDyn111()}catch(e){return _vIntro111()}const of=slotIdx,om=MAXC,vis=visSlots111(ix.slots);slotIdx=()=>({...of(),slots:visSlots111(of().slots)});MAXC=Math.max(2,vis.length);
+  try{return _vIntro111()}finally{slotIdx=of;MAXC=om}};
+const _newgame111=ACT.newgame;ACT.newgame=function(d){const om=MAXC;MAXC=(typeof MAXC==='number'?MAXC:2)+hiddenN111();try{return _newgame111(d)}finally{MAXC=om}};
+const _start111=ACT.start;ACT.start=function(d,el){const om=MAXC;MAXC=(typeof MAXC==='number'?MAXC:2)+hiddenN111();try{return _start111(d,el)}finally{if(MAXC===om+hiddenN111())MAXC=om}};
+const _delslot111=ACT.delslot;ACT.delslot=function(d){const s=slotIdx().slots.find(x=>x.id===d.v),dyn=s&&s.dyn109;const r=_delslot111(d);if(dyn)for(const o of slotIdx().slots.filter(x=>x.dyn109===dyn))_delslot111({v:o.id});return r};
+/* la carriera venduta resta nello storico, non come carriera a parte */
+const _restart111=restart103;restart103=function(){try{if(S.slot){S.dyn109=S.dyn109||'d'+uid();S.away109=absW();writeSave('auto')}}catch(e){}const dyn=S.dyn109,old=S;_restart111();if(S.carry103){S.carry103.dyn=dyn;S.carry103.from111='sell';S.carry103.rep=old.rep;S.carry103.cg=old.cg;S.carry103.pub=old.pub;S.carry103.net=old.network;S.carry103.yrs=+(absW()/52).toFixed(1);S.carry103.world=mkt111()}};
+const _newco111=ACT.newco109;ACT.newco109=function(){const old=S,back=S.slot,keep={rep:S.rep,cg:S.cg,pub:S.pub,net:S.network,yrs:+(absW()/52).toFixed(1)};_newco111();if(S.carry103){Object.assign(S.carry103,keep,{from111:'newco',back});S.carry103.world=mkt111()}};
+/* --- il mercato delle aziende in vendita --- */
+function mkt111(){const L=[...genWorld(),...genWorld()].filter(a=>a.kind==='company'&&a.rev>=2);const seen=new Set(),out=[];for(const a of L.sort((x,y)=>x.rev-y.rev)){if(seen.has(a.name))continue;seen.add(a.name);a.id='mk'+uid();out.push(a)}return out}
+function price111(a){const sec=SECTORS[a.sectors[0]];return Math.max(a.rev*Math.max(0,a.margin)*sec.multiple,a.rev*.4)*1.15}
+function fin111(a,wealth){const P=price111(a),eb=Math.max(0,a.rev*a.margin),maxLoan=Math.min(P*.6,eb*4),pay=Math.max(P-maxLoan,0);return {P,pay,loan:P-pay,ok:wealth*.95>=pay}}
+function vBuy111(){const C=S.carry103,W=C.wealth||0,L=C.world||(C.world=mkt111()),sec=UI.bsec111||'all',tier=UI.btier111||'ok';
+  const rows=L.filter(a=>sec==='all'||a.sectors[0]===sec).map(a=>({a,f:fin111(a,W)}));const ok=rows.filter(x=>x.f.ok),no=rows.filter(x=>!x.f.ok);
+  const show=tier==='ok'?ok.slice(-40).reverse():no.slice(0,25);
+  const card=({a,f})=>`<article class="card stack" style="gap:6px"><div class="row between" style="gap:8px"><b>${esc(a.name)}</b><span class="pill">${esc(SECTORS[a.sectors[0]].name)}</span></div>
+   <span class="small muted">${esc(a.country)} · fatturato ${fmt(a.rev)} · margine ${pct(a.margin)} · circa ${Math.max(20,Math.round(a.rev/SECTORS[a.sectors[0]].revPerEmp)).toLocaleString('it-IT')} dipendenti · ${a.margin<.04?'conti in difficoltà, da rilanciare':a.margin>.18?'molto redditizia':'azienda solida'}</span>
+   <span class="small">Prezzo <b>${fmt(f.P)}</b>: paghi ${fmt(f.pay)} col tuo patrimonio${f.loan>0?` e ${fmt(f.loan)} con un prestito delle banche a carico dell'azienda`:''}.</span>
+   ${f.ok?`<div><button class="btn sm primary" data-act="buy111" data-v="${a.id}">Compra ${esc(a.name)}</button></div>`:`<span class="small bad">Ti mancano ${fmt(f.pay-W*.95)}.</span>`}</article>`;
+  return `<div class="wrap stack"><div><p class="eyebrow">Nuova azienda · ${esc(S.ceo.first)} ${esc(S.ceo.last)}</p><h2>Quale azienda compri?</h2><p class="muted">Entri come proprietario e amministratore delegato, con la reputazione e l'esperienza che hai costruito. Paghi con il tuo patrimonio personale (${fmt(W)}); le banche finanziano fino al 60% del prezzo, entro quattro volte l'EBITDA dell'azienda.</p></div>
+   <div class="pills">${[['all','Tutti i settori'],...SEC_IDS.map(s=>[s,SECTORS[s].name])].map(([k,l])=>`<button class="pickbtn" data-act="bsec111" data-v="${k}" aria-pressed="${sec===k}">${esc(l)}</button>`).join('')}</div>
+   <div class="pills"><button class="pickbtn" data-act="btier111" data-v="ok" aria-pressed="${tier==='ok'}">Alla tua portata (${ok.length})</button><button class="pickbtn" data-act="btier111" data-v="no" aria-pressed="${tier==='no'}">Ancora troppo care (${no.length})</button></div>
+   <div class="grid2" style="gap:10px">${show.map(card).join('')||'<p class="small muted">Nessuna azienda in questo elenco.</p>'}</div>
+   ${C.back?`<div><button class="btn ghost" data-act="buycancel111">Annulla e torna indietro</button></div>`:''}</div>`}
+const _vSector111=vSector;vSector=function(){return S.carry103?vBuy111():_vSector111()};
+ACT.bsec111=function(d){UI.bsec111=d.v;render()};ACT.btier111=function(d){UI.btier111=d.v;render()};
+ACT.buycancel111=function(){const C=S.carry103;if(!C||!C.back)return;const T=loadSlot(C.back,'auto');if(!T){toast('Non riesco a riaprire la carriera precedente.');return}
+  S=T;S.slot=C.back;migrateState(S);B=bonus(S.ceo);if(C.from111==='newco'){purseSet109(S,{wealth:C.wealth,assets:C.assets,port:C.port,hist:(C.hist||[]).slice(0,-1),pat:C.pat})}S.away109=null;writeSave('auto');UI.sel=S.companies[0].id;UI.ctx=null;UI.tab=S.chair103?'gruppo':'carriera';UI.modal=null;render();scrollTo(0,0)};
+ACT.buy111=function(d){const C=S.carry103;if(!C)return;const a=(C.world||[]).find(x=>x.id===d.v);if(!a)return;const f=fin111(a,C.wealth||0);if(!f.ok){toast('Patrimonio insufficiente.');return}
+  const sec=a.sectors[0];startGame(sec,0);
+  const c=aiToCompany({...a,id:'x'});c.origin='La tua azienda';c.auto=false;c.since=0;S.companies=[c];S.ai=(C.world||[]).filter(x=>x.id!==a.id&&x.name!==a.name).slice(0,140).map((x,i)=>({...x,id:'ai'+i}));
+  const wc=Math.max(.05,a.rev*.05);S.cash=wc;S.debt=f.loan;S.startRev=a.rev;S.hist=[{t:-1,rev:a.rev/4}];
+  if(C.cal&&C.cal.t>0){const dt=C.cal.t;S.t=C.cal.t;S.week=C.cal.week;for(const h of S.hist)h.t+=dt}
+  S.wealth=(C.wealth||0)-f.pay;S.assets103=C.assets||[];S.port107=C.port||null;S.hist103=C.hist||[];S.patY103=C.pat||null;S.links109=C.links||[];S.dyn109=C.dyn||('d'+uid());
+  if(C.rep!=null)S.rep=C.rep;if(C.cg)S.cg=C.cg;if(C.pub)S.pub=C.pub;if(C.net)S.network=C.net;if(C.yrs)S.ceo.years=(S.ceo.years||8)+Math.round(C.yrs);
+  S.diff=C.diff||S.diff;S.slot='s'+uid();delete S.carry103;S.carried103=true;S.q.cash0=S.cash;UI.sel=c.id;UI.ctx=null;UI.tab='gruppo';
+  migrateState(S);S.q.rank0=rankOf();S.best=S.q.rank0;
+  sendMail({kind:'info',from:'Studio notarile',role:'Atto di acquisto',cid:c.id,subj:`Hai comprato ${c.name}`,body:`Hai acquistato ${c.name} (fatturato ${fmt(a.rev)}) per ${fmt(f.P)}: ${fmt(f.pay)} dal tuo patrimonio${f.loan>0?` e ${fmt(f.loan)} con un prestito bancario a carico dell'azienda`:''}. Ti restano ${fmt(S.wealth)} liquidi e i tuoi beni personali.\n\nEntri come proprietario e amministratore delegato: i direttori ti conoscono già di fama. Le tue altre aziende sono nella scheda Patrimonio, in "Le tue aziende".`});
+  save();render();scrollTo(0,0)};
+/* --- "Le tue aziende" sempre visibile, con l'azienda che guidi --- */
+const _vLinks111=vLinks109;
+vLinks109=function(){const h=_vLinks111();const me=`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(groupLabel())}</b><br><span class="muted">${S.chair103?`guidata da ${esc(S.chair103.name)}, tu sei presidente`:'la guidi tu'} · fatturato ${fmt(runRate())}</span></span><span class="pill good">${S.chair103?'Presidente':'Qui ora'}</span></div>`;
+  return h.replace(/(<h3 style="margin:0">Le tue aziende<\/h3><p class="small muted">[\s\S]*?<\/p>)/,'$1'+me)};
+const _vPat111=vPat103;vPat103=function(){let h=_vPat111();if(S.chair103||h.includes('>Le tue aziende<'))return h;return h.replace('<section class="card stack"><h3 style="margin:0">I tuoi beni</h3>',vLinks109()+'<section class="card stack"><h3 style="margin:0">I tuoi beni</h3>')};
+/* --- il CdA vota con le sue ragioni --- */
+function amt111(s){const m=/(−?)€\s*([\d.,]+)\s*(mld|mln|mila)/.exec(s||'');if(!m)return 0;const v=parseFloat(m[2].replace(/\./g,'').replace(',','.'));return v*(m[3]==='mld'?1000:m[3]==='mila'?.001:1)}
+function why111(V){const R=[],eb=ebitdaA(),cash=cashTot(),debt=S.debt||0,x=amt111(V.label),lev=(d)=>eb>0?d/eb:99,sc=S.scores&&S.scores.length?S.scores.at(-1):60;
+  const add=(t,all,safe,growth,div)=>R.push({t,d:{all,safe:safe||0,growth:growth||0,div:div||0}});
+  if(V.op==='buy'&&x>0){const need=Math.max(0,x-cash),l=lev(debt+need);if(l>4.5)add(`il debito arriverebbe a ${l>50?'oltre 50':l.toFixed(1)} volte l'EBITDA: troppo rischioso`,-.35,-.15);else if(l>3)add(`il debito salirebbe a ${l.toFixed(1)} volte l'EBITDA`,-.15,-.2);
+    if(x>groupEV()*.5)add('è un boccone molto grande rispetto al gruppo',-.15,-.1);const id=(V.key||'').split(':')[1],t=(S.ai||[]).find(a=>a.id===id);if(t){const ev=Math.max(t.rev*Math.max(0,t.margin)*SECTORS[t.sectors[0]].multiple,t.rev*.4);if(x>ev*1.35)add(`il prezzo è alto: circa ${Math.round((x/ev-1)*100)}% sopra il valore`,x>ev*1.8?-.5:-.25);if(t.margin<.02)add('l\'azienda da comprare perde soldi',-.15,-.1,0,-.1)}}
+  if(V.op==='loan'&&x>0){const l=lev(debt+x);if(eb<=0)add('il gruppo non fa utili: come lo ripaghiamo?',-.4);else if(l>4)add(`il debito arriverebbe a ${l.toFixed(1)} volte l'EBITDA`,-.3,-.15);else if(l>2.5)add(`il debito salirebbe a ${l.toFixed(1)} volte l'EBITDA`,-.1,-.15)}
+  if(V.op==='div'){if(eb<0)add('il gruppo è in perdita: niente dividendi',-.4,0,0,.15);if(lev(debt)>3)add('prima bisogna ridurre il debito',-.2,-.15);if(cash<eb*.25)add('la cassa serve all\'azienda',-.2)}
+  if(V.op==='sell'){const c=S.companies.find(z=>'sell:'+z.id===V.key);if(c){const m=c.last.rev>0?c.last.ebitda/c.last.rev:0;if(m>.12)add(`${c.name} è redditizia: perché venderla?`,-.2,0,-.15);if(m<0)add(`${c.name} perde soldi: venderla ha senso`,.2)}}
+  if(sc<50)add('i risultati recenti non convincono il consiglio',-.12);
+  return R}
+const _voteP111=voteP;
+voteP=function(m,op){const V=UI.bv;let p=_voteP111(m,op);try{p=clamp(p*.75+.12,.05,.88);if(V){V.why=V.why||why111(V);for(const r of V.why)p+=r.d.all+(r.d[m.int]||0)}}catch(e){}return clamp(p,.03,.9)};
+const _bvgo111=ACT.bvgo;ACT.bvgo=function(){const V=UI.bv;if(V&&!V.why)V.why=why111(V);_bvgo111();try{if(V&&V.res){const W=(V.why||[]).filter(r=>r.d.all<0||Object.values(r.d).some(x=>x<0));V.no=V.res.map((ok,i)=>ok?null:(W.length?W[i%W.length].t:['non è convinto dei numeri presentati','vorrebbe vedere un piano più dettagliato','pensa che non sia il momento giusto'][i%3]));
+      logDec(null,`CdA: ${V.label} — ${V.res.filter(Boolean).length>=2?'approvata':'bocciata'}.${V.no.filter(Boolean).length?' Contrari: '+V.no.filter(Boolean).join('; ')+'.':''}`);save();render()}}catch(e){console.error(e)}};
+const _vBoard111=vBoardVote;
+vBoardVote=function(){let h=_vBoard111();const V=UI.bv;if(!V)return h;try{if(!V.why)V.why=why111(V);const B=boardOf();
+    const box=V.res?(V.no&&V.no.some(Boolean)?`<div class="stack" style="gap:4px"><b class="small">Perché hanno votato contro</b>${B.m.map((m,i)=>V.no[i]?`<p class="small" style="margin:0">${esc(m.name)}: ${esc(V.no[i])}.</p>`:'').join('')}</div>`:'')
+      :(V.why.length?`<div class="stack" style="gap:4px"><b class="small">Cosa preoccupa il consiglio</b>${V.why.map(r=>`<p class="small ${r.d.all<0?'warn':'good'}" style="margin:0">${r.d.all<0?'⚠️':'✅'} ${esc(r.t.charAt(0).toUpperCase()+r.t.slice(1))}.</p>`).join('')}</div>`:'<p class="small muted">Il consiglio non vede problemi particolari, ma ogni socio decide con la sua testa.</p>');
+    return h.replace(/(<div class="row"><button class="btn primary" data-act="(bvgo|bvdone)")/,box+'$1')}catch(e){return h}};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
