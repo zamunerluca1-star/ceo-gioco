@@ -10943,6 +10943,32 @@ const _mig119=migrateState;
 migrateState=function(X){const r=_mig119.apply(this,arguments);try{if(X&&X===S&&X.phase==='game'&&!X.fx119){X.fx119=true;for(const c of X.companies||[]){if(!(c.dem102>0))continue;let L=null;try{L=compute(c)}catch(e){}if(!L)continue;
       const raw=(L.dem0??L.demand)/(L.seas||1);c.dem102=Math.max(c.dem102/(L.seas||1),raw);try{c.last=compute(c)}catch(e){}}}}catch(e){console.error(e)}return r};
 
+/* ===== v120: perché la cassa sale o scende, settimana per settimana ===== */
+const debtAll120=()=>(S.debt||0)+(S.bonds||[]).reduce((a,b)=>a+(b.amt||0),0);
+const _nw120=nextWeek;
+nextWeek=function(){if(!S||S.phase!=='game')return _nw120.apply(this,arguments);
+  const b={cash:cashTot(),q:{...S.q},debt:debtAll120(),wealth:S.wealth||0,w:absW()};const rep=_nw120.apply(this,arguments);
+  try{if(S.phase==='game'&&S.q){const reset=(S.q.n||0)<(b.q.n||0)||(S.q.n||0)===1&&(b.q.n||0)>1;const Q=S.q,d={};
+      if(!reset){d.op=Q.ebitda-b.q.ebitda;d.capex=-(Q.capex-b.q.capex);d.int=-(Q.interest-b.q.interest);d.hold=-(Q.holding-b.q.holding);d.tax=0}
+      else{const R=rep&&rep.e!=null?rep:null,H=(S.hist||[]).at(-1)||{};const qe=R?R.e:(H.ebitda??b.q.ebitda),qn=R?R.net:(H.net??0);d.op=qe-b.q.ebitda+(Q.ebitda||0);d.int=R?-((R.interest-b.q.interest)+(Q.interest||0)):0;d.capex=-(Q.capex||0);d.hold=-(Q.holding||0);d.tax=-(R?R.tax:(qn>0?qn*.24/.76:0))}
+      d.debt=debtAll120()-b.debt;const tot=cashTot()-b.cash;d.other=tot-d.op-d.capex-d.int-d.hold-d.tax-d.debt;
+      const decs=(S.declog||[]).filter(x=>x.w>=b.w).map(x=>x.txt).slice(0,4);S.cf120={w:b.w,tot,d,decs}}}catch(e){console.error(e)}return rep};
+const CF120=[['op','Gestione: incassi meno costi di prodotti, personale e struttura'],['capex','Investimenti in impianti'],['int','Interessi sul debito'],['hold','Costi della capogruppo'],['tax','Tasse del trimestre'],['debt','Prestiti ricevuti o rimborsati'],['other','Decisioni e spese della settimana']];
+function cfRows120(F){const th=Math.max(1e-6,Math.abs(F.tot)*.02,.0005);return CF120.map(([k,l])=>({k,l,v:F.d[k]||0})).filter(x=>Math.abs(x.v)>=th).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))}
+const sg120=v=>(v>=0?'+':'−')+fmt(Math.abs(v));
+function vCash120(){const F=S.cf120;if(!F)return '';const R=cfRows120(F);
+  return `<details class="cf120"${UI.cf120open?' open':''}><summary class="small"><b class="${F.tot<0?'bad':'good'}">Cassa ${sg120(F.tot)} questa settimana</b> · perché?</summary>
+   <div class="stack" style="gap:4px;margin-top:6px">${R.map(x=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${esc(x.l)}</span><b class="small ${x.v<0?'bad':'good'}" style="white-space:nowrap">${sg120(x.v)}</b></div>`).join('')||'<p class="small muted">Nessun movimento di rilievo.</p>'}
+   ${F.decs.length&&Math.abs(F.d.other)>Math.abs(F.tot)*.02?`<p class="small muted" style="margin:4px 0 0">Tra le decisioni della settimana: ${F.decs.map(esc).join(' · ')}</p>`:''}
+   ${F.d.op<0?'<p class="small warn" style="margin:4px 0 0">La gestione è in perdita: i ricavi non coprono i costi. Guarda prezzo, personale e costi di struttura nelle Decisioni.</p>':''}</div></details>`}
+const _vDiary120=vDiary;vDiary=function(){const h=_vDiary120();const x=vCash120();if(!x)return h;const i=h.lastIndexOf('</section>');return i>0?h.slice(0,i)+x+h.slice(i):h+x};
+const _week120=ACT.week;ACT.week=function(){const r=_week120.apply(this,arguments);try{const F=S.cf120;if(F&&!S.visit112&&F.w===absW()-1&&!UI.modal){const R=cfRows120(F).slice(0,2);toast(`Cassa ${sg120(F.tot)}: ${R.map(x=>`${x.l.split(':')[0].toLowerCase()} ${sg120(x.v)}`).join(', ')||'nessun movimento di rilievo'}. Dettagli in Gruppo.`)}}catch(e){}return r};
+document.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('cf120'))UI.cf120open=e.target.open},true);
+
+/* il riepilogo della settimana spiega anche la cassa */
+const _vWeekRep120=vWeekRep;vWeekRep=function(){let h=_vWeekRep120();try{const R=UI.wrep,F=S.cf120;if(!h||!F||!R||R.weeks>1)return h;const o=UI.cf120open;UI.cf120open=true;const x=vCash120();UI.cf120open=o;
+    const i=h.indexOf('<div class="tbl-wrap">');return i>0?h.slice(0,i)+`<section class="card stack" style="gap:4px">${x}</section>`+h.slice(i):h}catch(e){return h}};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
