@@ -10266,10 +10266,10 @@ vFinal=function(){const h=_vFinal102();if(!S.fired102)return h;const box=`<secti
 const GROW102={facile:1.2,normale:.4,difficile:.18};
 const gw102=()=>Math.pow(1+(GROW102[S.diff||'normale']??.4),1/52)-1;
 const _compute102=compute;
-compute=function(c){const r=_compute102(c);try{if(!r||!c||!(c.dem102>0)||!(r.demand>0))return r;r.dem0=r.demand;const ce=r.calEv?calEv(c,absW()):null,capD=c.dem102*(1+gw102())*(ce?1+ce[4]:1);if(r.demand<=capD)return r;
+compute=function(c){const r=_compute102(c);try{if(!r||!c||!(c.dem102>0)||!(r.demand>0))return r;r.dem0=r.demand;const ce=r.calEv?calEv(c,absW()):null,capD=c.dem102*(r.seas||1)*(1+gw102())*(ce?1+ce[4]:1);if(r.demand<=capD)return r;
   const s0=r.sold||Math.min(r.demand,r.cap||r.demand),s1=Math.min(capD,s0),k=s0>0?s1/s0:1;r.demand=capD;
   if(k<1){const dr=r.rev*(1-k),dv=(r.varC||0)*(1-k);r.rev-=dr;r.varC-=dv;r.ebitda-=dr-dv;r.sold=s1}}catch(e){}return r};
-function grow102Week(){const g=gw102();for(const c of S.companies){const raw=c.last&&(c.last.dem0??c.last.demand);if(!(raw>0))continue;c.dem102=c.dem102>0?Math.max(Math.min(raw,c.dem102*(1+g)),c.dem102*.985):raw}}
+function grow102Week(){const g=gw102();for(const c of S.companies){const raw=c.last&&(c.last.dem0??c.last.demand)/(c.last.seas||1);if(!(raw>0))continue;c.dem102=c.dem102>0?Math.max(Math.min(raw,c.dem102*(1+g)),c.dem102*.985):raw}}
 const _nextWeek102=nextWeek;
 nextWeek=function(){const r=_nextWeek102();try{if(S.phase==="game"){grow102Week();easy102Week();cash102Week()}}catch(e){console.error(e)}return r};
 
@@ -10930,11 +10930,18 @@ const _eval118=evalCompany;
 evalCompany=function(c){const ev=_eval118(c);try{const it=ev&&ev.items&&ev.items.find(x=>x.k==='Organico');const r=c.last||compute(c);if(!it||!r||!(r.cap>0))return ev;
     const own=Math.max(0,r.demand-(r.xIn||0)+(r.xOut||0)),capOwn=Math.max(1e-9,r.capRaw??r.cap),u=own/capOwn;
     let hot=[];try{if(typeof plantR==='function'&&(c.sites||[]).length){const ps=[{n:'Stabilimento principale',p:_plantOf32(c)},...plSites32(c).map(s=>({n:SITE_BY[s.sid]?SITE_BY[s.sid].city:'uno stabilimento',p:s.plant}))];for(const x of ps){const R=x.p&&plantR(c,x.p,r);if(R&&R._plant&&R.util>1)hot.push(x.n)}}}catch(e){}
-    const s=u>1.06?clamp(100-(u-1.06)*300,0,100):u<.82?clamp(100-(.82-u)*300,0,100):100;
+    const uS=u/(r.seas||1),lowS=u<.82&&uS>=.82;const s=lowS?85:u>1.06?clamp(100-(u-1.06)*300,0,100):u<.82?clamp(100-(.82-u)*300,0,100):100;
     let tip=u>1.06?`Personale insufficiente: perdi il ${pct(1-1/u)} della domanda. Decidi un piano di assunzioni.`:u<.82?'Troppo personale rispetto alla domanda: costi inutili.':'Organico ben dimensionato sulla domanda.';
+    if(lowS)tip='Bassa stagione: oggi la domanda è sotto la media, ma il personale è dimensionato giusto per il resto dell\'anno.';
     if(r.xIn>0&&u>.92)tip+=` Un'altra azienda del gruppo produce per voi il ${pct(r.xIn/Math.max(1e-9,r.demand))} degli ordini perché le vostre linee non bastano.`;
     if(hot.length&&u<.92)tip=`Linee sature in ${hot.join(', ')}, ma nel complesso c'è personale libero (${pct(u)} della capacità): sposta carico verso gli altri stabilimenti da “Carico di lavoro”, invece di assumere.`;
+    if(r.dem0>r.demand*1.02)tip+=` Quest'anno la crescita del mercato ti lascia servire il ${pct(r.demand/r.dem0)} della domanda potenziale: il resto arriverà con il tempo.`;
     if(!hot.length)tip+=` Capacità usata ora: ${pct(u)}${(c.sites||[]).length?" (tutti gli stabilimenti insieme)":""}.`;ev.score=Math.round(ev.score+(s-it.s)*.2);it.s=s;it.tip=tip}catch(e){console.error(e)}return ev};
+
+/* ===== v119: il freno alla crescita tiene conto delle stagioni; recupero della domanda tagliata per errore ===== */
+const _mig119=migrateState;
+migrateState=function(X){const r=_mig119.apply(this,arguments);try{if(X&&X===S&&X.phase==='game'&&!X.fx119){X.fx119=true;for(const c of X.companies||[]){if(!(c.dem102>0))continue;let L=null;try{L=compute(c)}catch(e){}if(!L)continue;
+      const raw=(L.dem0??L.demand)/(L.seas||1);c.dem102=Math.max(c.dem102/(L.seas||1),raw);try{c.last=compute(c)}catch(e){}}}}catch(e){console.error(e)}return r};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
