@@ -10934,7 +10934,7 @@ evalCompany=function(c){const ev=_eval118(c);try{const it=ev&&ev.items&&ev.items
     let tip=u>1.06?`Personale insufficiente: perdi il ${pct(1-1/u)} della domanda. Decidi un piano di assunzioni.`:u<.82?'Troppo personale rispetto alla domanda: costi inutili.':'Organico ben dimensionato sulla domanda.';
     if(r.xIn>0&&u>.92)tip+=` Un'altra azienda del gruppo produce per voi il ${pct(r.xIn/Math.max(1e-9,r.demand))} degli ordini perché le vostre linee non bastano.`;
     if(hot.length&&u<.92)tip=`Linee sature in ${hot.join(', ')}, ma nel complesso c'è personale libero (${pct(u)} della capacità): sposta carico verso gli altri stabilimenti da “Carico di lavoro”, invece di assumere.`;
-    ev.score=Math.round(ev.score+(s-it.s)*.2);it.s=s;it.tip=tip}catch(e){console.error(e)}return ev};
+    if(!hot.length)tip+=` Capacità usata ora: ${pct(u)}${(c.sites||[]).length?" (tutti gli stabilimenti insieme)":""}.`;ev.score=Math.round(ev.score+(s-it.s)*.2);it.s=s;it.tip=tip}catch(e){console.error(e)}return ev};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
