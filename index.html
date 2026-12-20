@@ -10891,13 +10891,33 @@ function cgMerge115(a,b){if(!a||!a.sk)return b?JSON.parse(JSON.stringify(b)):a;i
   const base=((a.lvl||0)>(b.lvl||0)||((a.lvl||0)===(b.lvl||0)&&(a.xp||0)>=(b.xp||0)))?a:b,o=JSON.parse(JSON.stringify(base));
   o.sk={};for(const k of new Set([...Object.keys(a.sk),...Object.keys(b.sk)]))o.sk[k]=Math.min(3,Math.max(+a.sk[k]||0,+b.sk[k]||0));
   const tot=Math.max((a.pts||0)+skSum115(a),(b.pts||0)+skSum115(b),o.lvl||0);o.pts=Math.max(0,tot-skSum115(o));o.coach=Math.max(+a.coach||0,+b.coach||0);return o}
-const _purseSet115=purseSet109;purseSet109=function(X,P){const old=X.cg;_purseSet115(X,P);if(old&&X.cg!==old)X.cg=cgMerge115(old,X.cg)};
+const _purseSet115=purseSet109;purseSet109=function(X,P){const old=X.cg;_purseSet115(X,P);if(old&&X.cg!==old)X.cg=(X.cg&&X.cg.redist116&&!old.redist116)?X.cg:cgMerge115(old,X.cg)};
 /* recupero: cerco le stelle in tutti i salvataggi della stessa persona */
 function fix115(){if(S.fx115||S.phase!=='game'||!S.slot||!S.ceo)return;S.fx115=true;const me=(S.ceo.first||'')+'|'+(S.ceo.last||'');let g=S.cg||null;const before=JSON.stringify(g);
   for(const s of slotIdx().slots)for(const k of ['auto',...(s.manual||[]).map(m=>m.k)]){if(s.id===S.slot&&k==='auto')continue;let T=null;try{T=loadSlot(s.id,k)}catch(e){}
     if(T&&T.ceo&&((T.ceo.first||'')+'|'+(T.ceo.last||''))===me&&T.cg)g=cgMerge115(g,T.cg)}
   if(g&&JSON.stringify(g)!==before){S.cg=g;B=bonus(S.ceo);try{save()}catch(e){}}}
 const _vGame115=vGame;vGame=function(){try{fix115()}catch(e){console.error(e)}return _vGame115()};
+
+/* ===== v116: recupero delle stelle dai registri e ridistribuzione dei punti ===== */
+function fix116(){if(S.fx116||S.phase!=='game'||!S.slot||!S.ceo)return;S.fx116=true;const me=(S.ceo.first||'')+'|'+(S.ceo.last||''),G=ceoG(),byN={};for(const k in CSK)byN[CSK[k].n]=k;
+  let lv=G.lvl||0;const sk={...G.sk};
+  for(const s of slotIdx().slots)for(const k of ['auto',...(s.manual||[]).map(m=>m.k)]){let T=null;try{T=s.id===S.slot&&k==='auto'?S:loadSlot(s.id,k)}catch(e){}if(!T||!T.ceo||((T.ceo.first||'')+'|'+(T.ceo.last||''))!==me)continue;
+    let str='';try{str=JSON.stringify(T)}catch(e){continue}
+    for(const m of str.matchAll(/Nuova competenza da CEO: ([^"\\]+?) livello (\d)/g)){const key=byN[m[1].trim()];if(key)sk[key]=Math.min(3,Math.max(sk[key]||0,+m[2]))}
+    for(const m of str.matchAll(/Sei salito al livello (\d+) come CEO/g))lv=Math.max(lv,+m[1])}
+  const tot0=(G.pts||0)+skSum115(G);let ch=false;if(lv>(G.lvl||0)){G.lvl=lv;G.xp=0;ch=true}
+  for(const k in sk)if((sk[k]||0)>(G.sk[k]||0)){G.sk[k]=sk[k];ch=true}
+  if(ch){G.pts=Math.max(0,Math.max(G.lvl,tot0)-skSum115(G));B=bonus(S.ceo);try{save()}catch(e){}}}
+const _vGame116=vGame;vGame=function(){try{fix116()}catch(e){console.error(e)}return _vGame116()};
+/* una volta sola: azzeri le stelle e riassegni tutti i punti guadagnati */
+const _vCeoG116=vCeoGrowth;
+vCeoGrowth=function(){const h=_vCeoG116(),G=ceoG();if(G.redist116)return h;const tot=Math.max(G.lvl||0,(G.pts||0)+skSum115(G));
+  const box=UI.confirm==='redist116'?`<div class="inline-confirm small">Azzeri tutte le stelle e riassegni ${tot} punti come preferisci? Puoi farlo una volta sola. <button class="btn sm primary" data-act="redist116">Sì, ridistribuisci</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`
+    :`<div class="row between" style="gap:8px"><span class="small muted">Stelle sbagliate dopo il cambio di azienda? Puoi riassegnare tutti i ${tot} punti guadagnati (uno per livello), una volta sola.</span><button class="btn sm" data-act="redistask116">Ridistribuisci i punti</button></div>`;
+  const i=h.lastIndexOf('</section>');return i>0?h.slice(0,i)+box+h.slice(i):h+box};
+ACT.redistask116=function(){UI.confirm='redist116';render()};
+ACT.redist116=function(){const G=ceoG();if(G.redist116)return;const tot=Math.max(G.lvl||0,(G.pts||0)+skSum115(G));for(const k in G.sk)G.sk[k]=0;G.pts=tot;G.redist116=true;B=bonus(S.ceo);UI.confirm=null;logDec(null,`Competenze da CEO azzerate: ${tot} punti da riassegnare.`);save();render()};
 
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
