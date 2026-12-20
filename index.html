@@ -10767,6 +10767,57 @@ vBoardVote=function(){let h=_vBoard111();const V=UI.bv;if(!V)return h;try{if(!V.
       :(V.why.length?`<div class="stack" style="gap:4px"><b class="small">Cosa preoccupa il consiglio</b>${V.why.map(r=>`<p class="small ${r.d.all<0?'warn':'good'}" style="margin:0">${r.d.all<0?'⚠️':'✅'} ${esc(r.t.charAt(0).toUpperCase()+r.t.slice(1))}.</p>`).join('')}</div>`:'<p class="small muted">Il consiglio non vede problemi particolari, ma ogni socio decide con la sua testa.</p>');
     return h.replace(/(<div class="row"><button class="btn primary" data-act="(bvgo|bvdone)")/,box+'$1')}catch(e){return h}};
 
+/* ===== v112: la carriera personale ti segue e da presidente puoi entrare nelle tue aziende ===== */
+const cgBig112=(a,b)=>!b?a:!a?b:((a.lvl||0)>(b.lvl||0)||((a.lvl||0)===(b.lvl||0)&&(a.xp||0)>=(b.xp||0)))?a:b;
+const pubBig112=(a,b)=>!b?a:!a?b:((a.fame||0)>=(b.fame||0)?a:b);
+function msMerge112(X,ms){if(!ms)return;X.ms=X.ms||{};for(const k in ms)if(ms[k]!=null&&(X.ms[k]==null||ms[k]<X.ms[k]))X.ms[k]=ms[k]}
+const _purse112=purse109;purse109=function(X){const P=_purse112(X);P.me112={cg:X.cg?JSON.parse(JSON.stringify(X.cg)):null,pub:X.pub?JSON.parse(JSON.stringify(X.pub)):null,rep:X.rep,ms:X.ms?{...X.ms}:null,yrs:X.ceo&&X.ceo.years};return P};
+const _purseSet112=purseSet109;purseSet109=function(X,P){_purseSet112(X,P);const M=P&&P.me112;if(!M)return;if(M.cg)X.cg=M.cg;if(M.pub)X.pub=M.pub;if(M.rep!=null)X.rep=M.rep;msMerge112(X,M.ms);if(M.yrs&&X.ceo)X.ceo.years=Math.max(X.ceo.years||0,M.yrs)};
+/* recupero una tantum per l'azienda comprata prima di questa versione */
+function fix112(){if(S.car112||S.phase!=="game"||!S.slot)return;const L=(S.links109||[]).filter(l=>l.slot!==S.slot);if(!L.length){S.car112=true;return}let ch=false;
+  for(const l of L){let T=null;try{T=loadSlot(l.slot,'auto')}catch(e){}if(!T)continue;
+    S.car112=true;const cg=cgBig112(S.cg,T.cg);if(cg!==S.cg){S.cg=JSON.parse(JSON.stringify(cg));ch=true}
+    const pb=pubBig112(S.pub,T.pub);if(pb!==S.pub){S.pub=JSON.parse(JSON.stringify(pb));ch=true}
+    if((T.rep||0)>(S.rep||0)){S.rep=T.rep;ch=true}msMerge112(S,T.ms);
+    if(T.scores&&T.scores.length&&!S.prevSc112){S.prevSc112=T.scores.slice(-12);S.scores=[...T.scores.slice(-12),...(S.scores||[])];ch=true}
+    if(T.ceo&&T.ceo.years&&S.ceo)S.ceo.years=Math.max(S.ceo.years||0,T.ceo.years);
+    if(!(S.hist103||[]).some(h=>h.group===l.name))(S.hist103=S.hist103||[]).push({group:l.name,years:+((absWOf112(T))/52).toFixed(1),rr:0,how:'Presidente'})}
+  if(ch)try{save()}catch(e){}}
+const absWOf112=X=>{const o=S;S=X;try{return absW()}finally{S=o}};
+/* buy111 porta anche traguardi e voti */
+const _buy112=ACT.buy111;ACT.buy111=function(d){const C=S.carry103;let ms=null,sc=null;if(C&&C.back){try{const T=loadSlot(C.back,'auto');if(T){ms=T.ms;sc=(T.scores||[]).slice(-12)}}catch(e){}}const r=_buy112(d);try{if(S.phase==='game'){msMerge112(S,ms);if(sc&&sc.length)S.scores=[...sc,...(S.scores||[])];S.car112=true;save()}}catch(e){console.error(e)}return r};
+/* tappe della carriera nella scheda Carriera */
+function vSteps112(){const H=S.hist103||[],L=links109();if(!H.length&&!L.length)return '';
+  return `<section class="card stack"><h3 style="margin:0">Le tappe della tua carriera</h3>${H.map(h=>`<p class="small" style="margin:0"><b>${esc(h.group)}</b> · ${esc(h.how||'')}${h.years?` · ${String(h.years).replace('.',',')} anni`:''}${h.rr?` · fatturato ${fmt(h.rr)}`:''}</p>`).join('')}
+   <p class="small" style="margin:0"><b>${esc(groupLabel())}</b> · la guidi ora · fatturato ${fmt(runRate())}</p>
+   <p class="small muted" style="margin:0">Livello, traguardi, reputazione e notorietà sono tuoi: ti seguono in ogni azienda.</p></section>`}
+const _vCareer112=vCareer;vCareer=function(){return _vCareer112()+vSteps112()};
+/* visita da presidente: vedi tutto e decidi, senza lasciare l'azienda che guidi */
+ACT.visit112=function(d){const tgt=d.v;if(S.visit112){toast('Sei già in visita: prima torna all\'azienda che guidi.');return}const T=loadSlot(tgt,'auto');if(!T||!T.companies){toast('Non riesco ad aprire quella azienda.');return}
+  const curSlot=S.slot,curName=groupLabel(),wNow=absW(),P=purse109(S);purseEmpty109(S);writeSave('auto');
+  S=T;S.slot=tgt;migrateState(S);B=bonus(S.ceo);if(!S.chair103)chairAuto109();purseSet109(S,P);const weeks=Math.max(0,wNow-absW());
+  const sv=save,rd=render;let n=0;try{n=catchUp109(Math.max(0,weeks-4));save=()=>{};render=()=>{};for(let i=n;i<weeks&&S.phase==='game';i++){nextWeek();n++}}finally{save=sv;render=rd}
+  S.visit112={back:curSlot,name:curName};S.away109=absW();
+  const open=S.mail.filter(m=>m.status==='open').length;
+  sendMail({kind:'info',from:S.chair103.name,role:'Amministratore delegato',cid:S.companies[0].id,subj:`Il presidente in visita`,body:`Benvenuto${n?`: dall'ultima volta sono passate ${n} settimane e ho gestito io l'ordinaria amministrazione`:''}. ${open?`Ho lasciato aperte per lei ${open} richieste delle ultime settimane.`:'Non ci sono richieste in sospeso.'}\n\nPuò vedere tutto e decidere; quando ha finito torna a ${curName}.`});
+  UI.sel=S.companies[0].id;UI.ctx=null;UI.tab='gruppo';UI.modal=null;UI.confirm=null;writeSave('auto');render();scrollTo(0,0)};
+ACT.vback112=function(){const V=S.visit112;if(!V)return;const T=loadSlot(V.back,'auto');if(!T){toast('Non riesco a riaprire l\'azienda che guidi.');return}
+  const P=purse109(S);purseEmpty109(S);delete S.visit112;S.away109=absW();writeSave('auto');const gone=groupLabel();
+  S=T;S.slot=V.back;migrateState(S);B=bonus(S.ceo);purseSet109(S,P);S.away109=null;UI.sel=S.companies[0].id;UI.ctx=null;UI.tab='gruppo';UI.modal=null;UI.confirm=null;writeSave('auto');render();scrollTo(0,0);toast(`Sei tornato a ${groupLabel()}. ${gone} resta al suo amministratore delegato.`)};
+const NOVISIT112=['week','newco109','go109','goask109','visit112','retire','endgo','endask','restart103','chairback103','chairq103','chairsell103','chairsellask103','delslot','askdel'];
+for(const k of NOVISIT112){const f=ACT[k];if(typeof f!=='function')continue;ACT[k]=function(){if(S&&S.visit112){toast(k==='week'?'Sei in visita da presidente: il tempo scorre nell\'azienda che guidi. Torna lì per andare avanti.':'Sei in visita da presidente: prima torna all\'azienda che guidi.');return}return f.apply(this,arguments)}}
+const _vGame112=vGame;
+vGame=function(){if(S.phase==='game'){try{fix112()}catch(e){console.error(e)}}
+  if(!S.visit112||S.phase!=='game')return _vGame112();const C=S.chair103;S.chair103=null;let h;try{h=_vGame112()}finally{S.chair103=C}
+  h=h.replace(/<button([^>]*?)data-act="week"([^>]*)>[\s\S]*?<\/button>/g,`<button$1data-act="vback112"$2>Torna a ${esc(S.visit112.name)}</button>`);
+  const ban=`<section class="card row between" style="gap:10px;border-color:var(--accent)"><div><p class="eyebrow">Visita del presidente</p><span class="small">Sei in <b>${esc(groupLabel())}</b> come presidente: la guida ${esc(C?C.name:'l\'amministratore delegato')}${C&&C.skill?` (competenza ${Math.round(C.skill)})`:''}. Puoi vedere andamento, persone e posta e decidere sulle richieste. Il tempo scorre solo nell'azienda che guidi.</span></div><button class="btn primary" data-act="vback112">Torna a ${esc(S.visit112.name)}</button></section>`;
+  const i=h.search(/<main[^>]*>/);if(i<0)return ban+h;const j=h.indexOf('>',i)+1;return h.slice(0,j)+ban+h.slice(j)};
+/* in "Le tue aziende" un pulsante per entrare come presidente */
+const _vLinks112=vLinks109;vLinks109=function(){let h=_vLinks112();if(S.visit112)return h;
+  return h.replace(/<button class="btn sm" data-act="goask109" data-v="([^"]+)">Vai a guidarla<\/button>/g,(m,v)=>`<span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm primary" data-act="visit112" data-v="${v}">Entra come presidente</button>${m.replace('Vai a guidarla','Torna a guidarla')}</span>`)};
+/* se una carriera viene aperta direttamente durante una visita, la visita finisce */
+const _go112=ACT.go109;ACT.go109=function(d){const r=_go112(d);try{if(S.visit112){delete S.visit112;save()}}catch(e){}return r};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
