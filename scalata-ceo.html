@@ -10969,6 +10969,31 @@ document.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target
 const _vWeekRep120=vWeekRep;vWeekRep=function(){let h=_vWeekRep120();try{const R=UI.wrep,F=S.cf120;if(!h||!F||!R||R.weeks>1)return h;const o=UI.cf120open;UI.cf120open=true;const x=vCash120();UI.cf120open=o;
     const i=h.indexOf('<div class="tbl-wrap">');return i>0?h.slice(0,i)+`<section class="card stack" style="gap:4px">${x}</section>`+h.slice(i):h}catch(e){return h}};
 
+/* ===== v121: colloqui trimestrali — motivare, mostrare soddisfazione, budget per una proposta ===== */
+const PROP121={'il budget del reparto non basta per fare tutto':['un budget extra per chiudere le attività rimaste indietro',1],'manca almeno una persona esperta nella squadra':['assumere a progetto un esperto per sei mesi',1.4],
+  'le priorità cambiano troppo spesso':['un consulente che metta in fila le priorità del reparto',.8],'i fornitori ci rallentano':['qualificare un secondo fornitore più veloce',1.2],
+  'gli altri reparti non collaborano abbastanza':['un percorso di lavoro comune con gli altri reparti',.7],'gli strumenti informatici sono vecchi':['rinnovare gli strumenti informatici del reparto',1.3]};
+function prop121(r){if(r.prop121)return r.prop121;const why=Object.keys(PROP121).find(k=>(r.say||'').includes(k));const P=why?PROP121[why]:['estendere a tutto il reparto quello che sta funzionando',1];
+  r.prop121={t:P[0],cost:Math.max(.1,(r.cost||.05)*3*P[1])};return r.prop121}
+const lead121=()=>{let l=(ceoG().sk&&ceoG().sk.lead)||0;if((S.ceo.traits||[]).includes('carismatico'))l+=1;return l};
+const _vTQ121=vTQ98;
+vTQ98=function(m){let h=_vTQ121(m);if(m.status!=='open')return h;
+  return h.replace(/<div class="row" style="gap:6px"><button class="btn sm primary" data-act="tq98" data-m="([^"]+)" data-i="(\d+)" data-v="sup">[^<]*<\/button>/g,(x,mid,i)=>{const r=m.rows[+i],P=prop121(r),ok=r.a>=1||r.pace>=.9;
+    return `<p class="small muted" style="margin:0">La sua proposta: ${esc(P.t)} (${fmt(P.cost)}).</p><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm primary" data-act="tq98" data-m="${mid}" data-i="${i}" data-v="mot">Lo motivo a fare meglio</button><button class="btn sm" data-act="tq98" data-m="${mid}" data-i="${i}" data-v="praise">${ok?'Sono soddisfatto e glielo dimostro':'Gli dico che sono soddisfatto'}</button><button class="btn sm" data-act="tq98" data-m="${mid}" data-i="${i}" data-v="bud">Do il budget per la sua proposta (${fmt(P.cost)})</button>`})};
+const _tq121=ACT.tq98;
+ACT.tq98=function(d){if(!['mot','praise','bud'].includes(d.v))return _tq121(d);const m=S.mail.find(z=>z.id===d.m);if(!m||m.status!=='open')return;const i=+d.i,r=m.rows[i],c=r&&cById(r.cid);if(!c||m.dec[i])return;
+  const p=mboWho(c,r.k);if(!p||p.id!==r.pid){m.dec[i]='Non è più in questo ruolo.';save();render();return}const it=mboOf(c).items[r.k];const add=x=>{it.boost98=clamp((it.boost98||0)+x,-.1,.3)};const L=lead121();
+  if(d.v==='mot'){const tired=(p.mot121||0)>=2,low=p.morale<35,f=(tired?.4:1)*(low?.5:1);p.mot121=(p.mot121||0)+1;
+    add((.03+.015*L)*f);p.morale=clamp(p.morale+(4+2*L)*f,0,100);
+    m.dec[i]=tired?`Ancora un discorso motivazionale: ${p.name} ascolta, ma ormai fanno meno effetto. Servono fatti.`:low?`${p.name} apprezza, ma è troppo demotivato perché basti un discorso: piccolo miglioramento.`:`${p.name} esce dal colloquio carico: si impegna di più sull'obiettivo${L>=2?' (la tua leadership si sente)':''}.`}
+  else if(d.v==='praise'){p.mot121=0;const ok=r.a>=1||r.pace>=.9,cost=ok?Math.max(.02,(r.cost||.05)*.5):0;if(cost)inW(c.id,()=>spend(cost));
+    if(ok){p.morale=clamp(p.morale+10,0,100);add(.04);c.depts[r.k]&&(c.depts[r.k].morale=clamp(c.depts[r.k].morale+3,0,100));m.dec[i]=`Riconoscimento davanti alla squadra e un premio simbolico (${fmt(cost)}): ${p.name} e il reparto sono orgogliosi, morale in forte crescita.`}
+    else{p.morale=clamp(p.morale+2,0,100);add(-.02);m.dec[i]=`${p.name} sa di essere indietro: i complimenti non convincono e allentano la tensione sull'obiettivo.`}}
+  else{const P=prop121(r);inW(c.id,()=>spend(P.cost));p.mot121=0;const ok=Math.random()<pOk110(c,p.skill);
+    if(ok){add(.15);p.morale=clamp(p.morale+5,0,100);if(c.depts[r.k]){c.depts[r.k].skill=clamp(c.depts[r.k].skill+1.5,0,95)}m.dec[i]=`Budget approvato (${fmt(P.cost)}) per ${P.t}: la proposta funziona e ${p.name} recupera molto terreno sull'obiettivo.`}
+    else{add(.03);m.dec[i]=`Budget approvato (${fmt(P.cost)}) per ${P.t}, ma i risultati sono deludenti: ${p.name} recupera poco.`}}
+  logDec(c,`Colloquio con ${p.name}: ${m.dec[i]}`);if(m.rows.every((x,j)=>m.dec[j]))m.status='done';save();render()};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
