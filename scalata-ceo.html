@@ -11441,6 +11441,208 @@ function fix122(X){if(!X||!X.mk||!X.companies)return;
 const _startGame122=startGame;startGame=function(){const r=_startGame122.apply(this,arguments);S.fx122=true;return r};
 const _migrate122=migrateState;migrateState=function(X){try{if(X&&X===S)fix122(X)}catch(e){console.error(e)}return _migrate122.apply(this,arguments)};
 
+/* ===== v123: inviti ai CdA delle altre aziende e molte più direttive a chi guida ===== */
+/* --- 1. direttive: L = vincolante per un anno; effetti a settimana: sh quota, ov costi di struttura, q qualità, b marchio, m morale, e efficienza; c = costo iniziale sui ricavi annui --- */
+const D123=[
+ ['Strategia',[
+  {k:'strat',n:'Posizionamento sul mercato',L:1,o:[['alta','Fascia alta','Qualità e marchio crescono, si vende un po\' meno.',{q:.06,b:.06,sh:-.0004}],['volumi','Grandi volumi','Più clienti ed efficienza, marchio più debole.',{sh:.0009,e:.03,b:-.04}],['nicchia','Pochi clienti, molto fedeli','Qualità alta e struttura leggera, ma quota in calo.',{q:.05,ov:-.0006,sh:-.0006}]]},
+  {k:'geo',n:'Espansione',L:1,o:[['nuovi','Aprire nuovi mercati','Clienti nuovi; costa all\'inizio e aumenta la struttura.',{c:.01,sh:.0011,ov:.0006}],['casa','Consolidare dove siamo già','Meno costi e più qualità, crescita più lenta.',{ov:-.0005,q:.03,sh:-.0004}]]},
+  {k:'innov',n:'Innovazione',L:1,o:[['forte','Almeno una novità importante all\'anno','Offerta più forte, struttura più costosa.',{c:.008,q:.06,sh:.0005,ov:.0005}],['prova','Solo innovazioni già collaudate da altri','Si risparmia, ma il marchio perde smalto.',{ov:-.0004,b:-.03}]]},
+  {k:'verde',n:'Sostenibilità',L:1,o:[['piano','Piano per dimezzare le emissioni','Investimento iniziale, marchio e morale in crescita.',{c:.012,b:.07,m:.03,ov:.0002}],['legge','Solo quello che chiede la legge','Si spende meno, l\'immagine ne risente.',{ov:-.0003,b:-.04}]]},
+  {k:'digi',n:'Digitalizzazione',L:1,o:[['spinta','Trasformazione digitale completa','Molta efficienza, ma cambia il lavoro di tutti.',{c:.015,e:.1,m:-.03}],['passi','Un reparto alla volta','Miglioramento lento e senza scosse.',{c:.004,e:.04}]]}]],
+ ['Persone',[
+  {k:'patto',n:'Occupazione',L:1,o:[['garanzia','Nessun taglio di personale per un anno','Il direttore non può proporre uscite. Il morale sale.',{m:.12,ov:.0003}],['blocco','Blocco delle assunzioni per un anno','Il direttore non può proporre assunzioni. Costi giù, morale giù.',{ov:-.0006,m:-.06}]]},
+  {k:'premi',n:'Premi di risultato',L:1,o:[['tutti','Un premio per tutti se l\'azienda va bene','Più impegno in ogni reparto, più costi.',{m:.08,e:.04,ov:.0005}],['capi','Solo per direttori e manager','Capi più motivati, gli altri un po\' meno.',{e:.06,m:-.03,ov:.0002}]]},
+  {k:'form',n:'Formazione',L:1,o:[['quaranta','Quaranta ore l\'anno per ogni persona','Qualità ed efficienza crescono piano.',{c:.005,q:.04,e:.05,ov:.0003}],['mirata','Solo per i ruoli chiave','Costa poco, rende un po\' meno.',{c:.002,q:.03}]]},
+  {k:'welfare',n:'Benefici ai dipendenti',L:1,o:[['pieno','Sanità, asilo e trasporti','Morale alto, struttura più cara.',{c:.006,m:.13,ov:.0004}]]},
+  {k:'orari',n:'Modo di lavorare',o:[['fless','Orari flessibili e lavoro da casa','Persone più contente, un po\' meno coordinamento.',{m:.09,e:-.02}],['sede','Tutti in sede','Più coordinamento, qualche malumore.',{e:.05,m:-.07}]]},
+  {k:'sicur',n:'Sicurezza',o:[['zero','Obiettivo zero infortuni','Controlli e corsi in ogni reparto.',{m:.05,q:.02,ov:.0002}]]}]],
+ ['Clienti e marchio',[
+  {k:'listino',n:'Listino',L:1,o:[['fermo','Prezzi bloccati per un anno','I clienti si fidano di più. Nessuno può cambiare i prezzi.',{b:.05,sh:.0003}]]},
+  {k:'cura',n:'Servizio ai clienti',o:[['top','Risposta entro un giorno a tutti','Marchio e qualità in crescita, più persone al lavoro.',{b:.05,q:.03,ov:.0004}],['base','Servizio essenziale','Si risparmia, qualche cliente va via.',{ov:-.0005,b:-.04,sh:-.0002}]]},
+  {k:'immag',n:'Immagine',o:[['spons','Sponsorizzazioni ed eventi','Il marchio si fa conoscere.',{b:.09,ov:.0005}],['silenzio','Profilo basso','Niente spese di immagine.',{ov:-.0003,b:-.04}]]},
+  {k:'credito',n:'Clienti che pagano tardi',o:[['duro','Stop a chi non paga','Meno perdite e meno sprechi, qualche cliente perso.',{ov:-.0005,sh:-.0003}],['morbido','Pazienza con i clienti storici','Più vendite, più costi da coprire.',{sh:.0004,ov:.0004}]]}]],
+ ['Costi e finanza',[
+  {k:'spese',n:'Spese generali',o:[['taglio','Ridurre le spese di struttura','Costi in calo ogni settimana, morale in calo.',{ov:-.001,m:-.05,e:-.01}],['investi','Uffici e strumenti migliori','Si lavora meglio, si spende di più.',{ov:.0006,m:.04,e:.04}]]},
+  {k:'forn',n:'Fornitori',L:1,o:[['gara','Gara al prezzo più basso','Costi giù, qualità un po\' più bassa.',{ov:-.0006,q:-.05}],['vicini','Solo fornitori vicini e verificati','Qualità e marchio in crescita, costi più alti.',{q:.05,b:.03,ov:.0004}]]},
+  {k:'debito',n:'Debito',L:1,o:[['rientro','Usare la cassa per ridurre il debito','Ogni settimana una piccola parte della cassa rimborsa le banche.',{debt:.005}]]},
+  {k:'qual',n:'Controlli',o:[['zero','Zero difetti','Qualità in crescita, si lavora un po\' più lenti.',{q:.1,e:-.03}],['veloce','Prima la velocità','Più efficienza, qualche errore in più.',{e:.07,q:-.05}]]}]]];
+const DI123={};for(const [,L] of D123)for(const x of L)DI123[x.k]=x;
+const AUT123=[['price','Cambiare i prezzi'],['wage','Adeguare gli stipendi'],['hire','Assumere'],['layoff','Ridurre l\'organico'],['fire','Interrompere un rapporto di lavoro'],['cda','Andare ai CdA dei fornitori di cui siamo soci']];
+const YR123=52,yd123=w=>dateOf(w,{day:"numeric",month:"short",year:"numeric"});
+const st123=(sc,c)=>{const H=sc==='ad'?S.chair103:c&&gdOf(c);return H?(H.x123||(H.x123={})):null};
+const on123=(X,k)=>X&&X[k]&&X[k].v||null;
+const lock123=(X,k)=>{const x=X&&X[k];return DI123[k].L&&x&&x.v&&x.w+YR123>absW()?x.w+YR123:0};
+const opt123=(k,v)=>DI123[k].o.find(o=>o[0]===v);
+const cap123=sk=>3+Math.round((sk||50)/25);
+/* chi guida questa azienda e con quali direttive */
+function who123(c){if(S.chair103)return {X:S.chair103.x123,sk:S.chair103.skill||50};return c.gm&&c.auto&&c.gmDir?{X:c.gmDir.x123,sk:c.gm.skill||50}:null}
+const rule123=(c,k,v)=>{const W=who123(c);return !!W&&on123(W.X,k)===v};
+const aut123=(c,k)=>!S.chair103&&c.gm&&c.auto&&!!(c.gmDir&&c.gmDir.a123&&c.gmDir.a123[k]);
+function dirWeek123(){for(const c of S.companies){const W=who123(c);if(!W||!W.X)continue;const act=Object.keys(W.X).filter(k=>DI123[k]&&on123(W.X,k)&&opt123(k,W.X[k].v));if(!act.length)continue;
+    const cp=cap123(W.sk),good=(act.length>cp?cp/act.length:1)*(.6+W.sk/200);c.n123=c.n123||{};
+    for(const k of act){const v=W.X[k].v,E=opt123(k,v)[3],id=k+':'+v,n=c.n123[id]=(c.n123[id]||0)+1,t=1/(1+n/80);
+      for(const [f,kk] of [['q','quality'],['b','brand'],['m','morale'],['e','eff']])if(E[f])fx110(c,kk,E[f]*(f==='m'?12:t)*(E[f]>0?good:1));
+      if(E.sh)shareMul(c,1+E.sh*t*(E.sh>0?good:1));if(E.ov)c.ovBase*=1+E.ov*t*(E.ov<0?good:1);
+      if(E.debt&&S.debt>0){const x=Math.min(S.debt,Math.max(0,wGet(c.id))*E.debt);if(x>0){wAdd(c.id,-x);S.debt-=x}}}}}
+/* il direttore generale rispetta i divieti e usa le deleghe */
+const _gmProp123=gmPropose;
+gmPropose=function(c,type){if(type==='price'&&rule123(c,'listino','fermo')||type==='layoff'&&rule123(c,'patto','garanzia')||type==='hire'&&rule123(c,'patto','blocco'))return;return _gmProp123.apply(this,arguments)};
+/* le assunzioni arrivano dalle richieste dei reparti: valgono il blocco e la delega anche lì */
+const HK123=new Set(['opsfc101','hreq']);
+const noHire123=m=>{const c=cById(m.cid);if(!c||!HK123.has(m.kind)||!rule123(c,'patto','blocco'))return false;m.status='done';m.out='Richiesta ritirata: hai bloccato le assunzioni per un anno.';m.read=true;m.filed=true;return true};
+const _delDo123=delDo106;delDo106=function(m){if(noHire123(m))return;return _delDo123.apply(this,arguments)};
+function autWeek123(){if(S.chair103)return;for(const m of S.mail){if(m.status!=='open'||m.hold)continue;const c=cById(m.cid);if(!c||!c.gm||!c.auto)continue;
+    if(noHire123(m))continue;let act=null,lab='';
+    if(m.kind==='gmprop'&&m.gp&&rule123(c,'patto','garanzia')&&m.gp.type==='layoff'||m.kind==='gmprop'&&m.gp&&rule123(c,'patto','blocco')&&m.gp.type==='hire'||m.kind==='gmprop'&&m.gp&&rule123(c,'listino','fermo')&&m.gp.type==='price'){m.status='done';m.out='Ritirata: è contraria a una tua direttiva.';m.read=true;m.filed=true;continue}
+    if(m.kind==='fireprop'&&rule123(c,'patto','garanzia')){m.status='done';m.out='Ritirata: hai chiesto di non tagliare personale.';m.read=true;m.filed=true;continue}
+    if(m.kind==='gmprop'&&m.gp&&aut123(c,m.gp.type)){act=()=>ACT.gpans({m:m.id,v:'ok'});lab='Approvata con la tua delega'}
+    else if(m.kind==='opsfc101'&&aut123(c,'hire')){const i=Math.max(0,(m.opts||[]).findIndex(o=>o[0]==='det'));act=()=>ACT.opsfc101({m:m.id,v:String(i)});lab='Deciso con la tua delega'}
+    else if(m.kind==='hreq'&&aut123(c,'hire')){act=()=>ACT.hrans({m:m.id,v:'sug'});lab='Deciso con la tua delega'}
+    else if(m.kind==='fireprop'&&aut123(c,'fire')){act=()=>ACT.fpans({m:m.id,v:'fire'});lab='Deciso con la tua delega'}
+    else if(m.kind==='scda78'&&!m.att123&&aut123(c,'cda')){act=()=>ACT.scatt123({m:m.id,v:'del'});lab='Ci va il direttore generale'}
+    if(!act)continue;quiet104(act);if(m.status!=='open'){m.by=c.gm.name;m.choice=lab;m.read=true;m.filed=true;m.dg95p=true}}}
+/* scelta di una direttiva: quelle vincolanti chiedono conferma */
+function dSet123(d,sure){const c=d.s==='gm'?cById(UI.gdc):null;if(d.s==='gm'&&(!c||!c.gm)||d.s==='ad'&&!S.chair103)return;const D=DI123[d.k];if(!D)return;const X=st123(d.s,c),L=lock123(X,d.k);
+  if(L){toast(`Questa direttiva vale un anno: potrai cambiarla dal ${yd123(L)}.`);return}
+  const same=on123(X,d.k)===d.v,v=same?null:d.v;
+  if(v&&D.L&&!sure){UI.confirm='dx123:'+d.k+':'+v;render();return}
+  const o=v&&opt123(d.k,v);if(v&&!o)return;UI.confirm=null;
+  if(o&&o[3].c){const L2=(c?[c]:S.companies).map(x=>({x,p:Math.max(.1,x.last.rev*4)*o[3].c}));if(L2.some(y=>wGet(y.x.id)<y.p)){toast(`La cassa non basta: servono ${fmt(L2.reduce((a,y)=>a+y.p,0))}.`);render();return}for(const y of L2)inW(y.x.id,()=>spend(y.p))}
+  X[d.k]=v?{v,w:absW()}:null;const t=v?`${D.n}: ${o[1].charAt(0).toLowerCase()+o[1].slice(1)}`:`${D.n}: decide chi guida`;
+  if(c){gdNote(c,t);logDec(c,`Direttiva al DG: ${t}.`)}else logDec(null,`Direttiva del presidente: ${t}.`);save();render();toast(v&&D.L?`Direttiva data: vale fino al ${yd123(absW()+YR123)}.`:'Direttiva aggiornata.')}
+ACT.dx123=function(d){dSet123(d,false)};ACT.dxok123=function(d){dSet123(d,true)};
+ACT.aut123=function(d){const c=cById(UI.gdc);if(!c||!c.gm)return;const D=gdOf(c);D.a123=D.a123||{};D.a123[d.k]=!D.a123[d.k];gdNote(c,`Delega «${AUT123.find(x=>x[0]===d.k)[1].toLowerCase()}»: ${D.a123[d.k]?'sì':'no'}`);save();render()};
+function eff123(E){const o=[],P=(v,t,inv)=>{if(v)o.push(`<span class="${(inv?v<0:v>0)?'good':'bad'}">${t} ${v>0?'↑':'↓'}</span>`)};P(E.sh,'vendite');P(E.q,'qualità');P(E.b,'marchio');P(E.m,'morale');P(E.e,'efficienza');P(E.ov,'costi',true);if(E.debt)o.push('<span class="good">debito ↓</span>');return o.join(' · ')}
+function vDirs123(sc,c){const X=st123(sc,c)||{},sk=sc==='ad'?S.chair103.skill:c.gm.skill,nm=sc==='ad'?S.chair103.name:c.gm.name,n=Object.keys(X).filter(k=>DI123[k]&&on123(X,k)).length,cp=cap123(sk);
+  const card=D=>{const cur=on123(X,D.k),L=lock123(X,D.k),cf=D.o.find(o=>UI.confirm==='dx123:'+D.k+':'+o[0]);
+    const cost=o=>o[3].c?(c?[c]:S.companies).reduce((a,x)=>a+Math.max(.1,x.last.rev*4)*o[3].c,0):0;
+    return `<div class="stack" style="gap:6px;border-top:1px solid var(--line);padding-top:8px"><div class="row between" style="gap:8px"><b>${D.n}</b>${L?`<span class="pill good">Fissata fino al ${yd123(L)}</span>`:D.L?'<span class="pill">Vale un anno</span>':'<span class="pill">Modificabile</span>'}</div>
+     ${D.o.map(o=>`<button class="opt" data-act="dx123" data-s="${sc}" data-k="${D.k}" data-v="${o[0]}" aria-pressed="${cur===o[0]}" ${L?'disabled':''}><b>${cur===o[0]?'✓ ':''}${o[1]}${cost(o)?` · ${fmt(cost(o))} subito`:''}</b><span>${o[2]}</span><span class="small">${eff123(o[3])}</span></button>`).join('')}
+     ${cf?`<div class="inline-confirm small">«${cf[1]}»: fino al ${yd123(absW()+YR123)} non potrai cambiarla. Confermi? <button class="btn sm primary" data-act="dxok123" data-s="${sc}" data-k="${D.k}" data-v="${cf[0]}">Sì, per un anno</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:''}</div>`};
+  return `<section class="evalbox stack" style="gap:8px"><h4 style="margin:0">Direttive di lungo periodo</h4><p class="small muted">${esc(nm)} riesce a seguirne bene <b>${cp}</b> insieme: adesso sono <b class="${n>cp?'bad':''}">${n}</b>. Se sono di più, i vantaggi si riducono e gli svantaggi restano. Quelle che valgono un anno non si possono cambiare prima. Le altre si tolgono toccandole di nuovo.</p>
+   ${D123.map(([g,L])=>{const on=L.filter(D=>on123(X,D.k)).length;return `<details class="pmore" data-g123="${g}" ${(UI.g123||{})[g]?'open':''}><summary data-act="g123" data-v="${g}"><b>${g}</b> <span class="small muted">${on?`${on} ${on>1?'attive':'attiva'} su ${L.length}`:`${L.length} direttive`}</span></summary><div class="stack" style="gap:10px;margin-top:8px">${L.map(card).join('')}</div></details>`}).join('')}</section>`}
+ACT.g123=function(d){UI.g123=UI.g123||{};UI.g123[d.v]=!UI.g123[d.v];render()};
+function vAut123(c){const A=gdOf(c).a123||{};return `<section class="evalbox stack" style="gap:8px"><h4 style="margin:0">Cosa può decidere senza chiederti</h4><p class="small muted">${c.auto?'Se dai la delega, decide e ti informa nel riepilogo della settimana. Puoi toglierla quando vuoi.':'Le deleghe valgono quando gli affidi le decisioni operative.'}</p>
+   ${AUT123.map(([k,n])=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small">${n}</span><button class="pickbtn" data-act="aut123" data-k="${k}" aria-pressed="${!!A[k]}">${A[k]?'Decide da solo':'Chiede a te'}</button></div>`).join('')}</section>`}
+const _vGD123=vGDModal;
+vGDModal=function(){const h=_vGD123(),c=cById(UI.gdc);if(!h||!c||!c.gm)return h;const i=h.lastIndexOf('<div class="row"><button class="btn ghost" data-act="closemodal">');if(i<0)return h;
+  return h.slice(0,i)+(c.auto?'':'<p class="small warn">Le direttive di lungo periodo hanno effetto quando gli affidi le decisioni.</p>')+vDirs123('gm',c)+vAut123(c)+h.slice(i)};
+const _gdprice123=ACT.gdprice;ACT.gdprice=function(){const c=cById(UI.gdc);if(c&&rule123(c,'listino','fermo')){toast(`Hai bloccato i prezzi fino al ${yd123(lock123(gdOf(c).x123,'listino')||absW())}.`);return}return _gdprice123.apply(this,arguments)};
+const _vGMRep123=vGMRepBody;
+vGMRepBody=function(m){const h=_vGMRep123(m);try{const X=m.rep&&m.rep.dir&&m.rep.dir.x123,L=X?Object.keys(X).filter(k=>DI123[k]&&on123(X,k)).map(k=>`${DI123[k].n}: ${opt123(k,X[k].v)[1].toLowerCase()}`):[];
+  return L.length?h.replace('<h4>Le direttive in corso</h4><p class="small">',`<h4>Le direttive in corso</h4><p class="small">${esc(L.join(' · '))} · `):h}catch(e){return h}};
+
+/* --- 2. presidenza: priorità dell'anno vincolante, direttive e ordine del giorno del consiglio --- */
+const pLock123=()=>{const D=S.chair103&&S.chair103.dir114;return D&&D.lk&&D.w+YR123>absW()?D.w+YR123:0};
+const _dir123=ACT.dir114;
+ACT.dir114=function(d){if(!S.chair103||!DIR114[d.v])return;const L=pLock123();if(L){toast(`La priorità vale un anno: potrai cambiarla dal ${yd123(L)}.`);return}UI.confirm='d114:'+d.v;render()};
+ACT.dirok123=function(d){if(!S.chair103||pLock123())return;UI.confirm=null;_dir123(d);if(S.chair103.dir114){S.chair103.dir114.lk=true;save();render()}};
+function vPrio123(){const C=S.chair103,D=C.dir114,L=pLock123(),cf=(UI.confirm||'').startsWith('d114:')?UI.confirm.slice(5):null;
+  return `<section class="card stack"><div class="row between" style="gap:8px"><h3 style="margin:0">Direttive a ${esc(C.name)}</h3>${L?`<span class="pill good">Priorità fissata fino al ${yd123(L)}</span>`:'<span class="pill warn">Priorità da dare</span>'}</div>
+   <p class="small muted">Scegli la priorità dell'anno: una volta confermata, vale dodici mesi. Sotto trovi le altre direttive.</p>
+   <div class="stack" style="gap:6px">${Object.entries(DIR114).map(([k,x])=>`<button class="opt" data-act="dir114" data-v="${k}" aria-pressed="${!!(D&&D.p===k)}" ${L?'disabled':''}><b>${D&&D.p===k?'✓ ':''}${x.n}</b><span>${x.d}</span></button>${cf===k?`<div class="inline-confirm small">«${x.n}» fino al ${yd123(absW()+YR123)}, senza poterla cambiare. Confermi? <button class="btn sm primary" data-act="dirok123" data-v="${k}">Sì, per un anno</button><button class="btn sm ghost" data-act="cancel">Annulla</button></div>`:''}`).join('')}</div>
+   ${vDirs123('ad',null)}</section>`}
+/* ordine del giorno: ogni voce ha un costo sui ricavi annui e un effetto se la approvi */
+const AG123={
+ tecno:{n:'Investire in strumenti e tecnologia',d:'Efficienza +2, qualità +2.',c:.015,y:c=>{fx110(c,'eff',2);fx110(c,'quality',2)}},
+ merc:{n:'Entrare in un nuovo mercato',d:'Vendite +2%, costi di struttura +1%.',c:.01,y:c=>{shareMul(c,1.02);c.ovBase*=1.01}},
+ premio:{n:'Premio straordinario ai dipendenti',d:'Morale +6. Se lo bocci, morale −2.',c:.006,y:c=>fx110(c,'morale',6),x:c=>fx110(c,'morale',-2)},
+ snell:{n:'Snellire la struttura',d:'Costi di struttura −3%, morale −5.',c:0,y:c=>{c.ovBase*=.97;fx110(c,'morale',-5)}},
+ camp:{n:'Grande campagna sul marchio',d:'Marchio +4.',c:.01,y:c=>fx110(c,'brand',4)},
+ conc:{n:'Comprare un piccolo concorrente',d:'Vendite +4%, qualità −1.',c:.04,y:c=>{shareMul(c,1.04);fx110(c,'quality',-1)}},
+ vende:{n:'Vendere un\'attività marginale',d:'Entra cassa pari al 2% dei ricavi, vendite −1,5%.',c:-.02,y:c=>shareMul(c,.985)},
+ qual:{n:'Programma qualità in tutti i reparti',d:'Qualità +3, efficienza −1.',c:.006,y:c=>{fx110(c,'quality',3);fx110(c,'eff',-1)}},
+ comp:{n:'Aumentare il compenso dell\'amministratore delegato',d:'Più motivato: competenza +2. Se lo bocci, −1.',c:.001,once:()=>{const C=S.chair103;C.skill=Math.min(95,C.skill+2)},no:()=>{const C=S.chair103;C.skill=Math.max(20,C.skill-1)}}};
+const agCost123=k=>AG123[k].c?S.companies.reduce((a,c)=>a+Math.max(.1,c.last.rev*4)*AG123[k].c,0):0;
+/* il consiglio si apre quando partecipi: una volta a trimestre */
+function board123(){const C=S.chair103;if(!C||C.lastB123!=null&&absW()-C.lastB123<11)return false;C.lastB123=absW();
+  const R=C.reps[0];if(!(R&&R.div==null&&absW()-R.w<13)){const r1=runRate(),e1=ebitdaA(),c1=cashTot(),r0=R?R.r1:r1,g=r0>0?r1/r0-1:0;
+    C.reps.unshift({w:absW(),r0,r1,e0:R?R.e1:e1,e1,c0:R?R.c1:c1,c1,tone:g>.03?'I conti sono in crescita.':g>-.01?'I conti sono stabili.':'I ricavi sono in calo.',div:null});C.reps=C.reps.slice(0,12)}
+  const prev=C.agP123||[],ks=pickN(Object.keys(AG123).filter(k=>!prev.includes(k)),3);C.agP123=ks;C.ag123={w:absW(),it:ks.map(k=>({k}))};return true}
+function vAgenda123(){const A=S.chair103.ag123;if(!A||absW()-A.w>=11)return '';
+  return `<section class="card stack" style="border-color:var(--accent)"><h3 style="margin:0">Ordine del giorno · ${shortDate(A.w)}</h3><p class="small muted">${esc(S.chair103.name)} porta al voto queste proposte. Quelle che non voti non si fanno.</p>
+   ${A.it.map((it,i)=>{const D=AG123[it.k],x=agCost123(it.k);return `<div class="stack" style="gap:6px;border-top:1px solid var(--line);padding-top:8px"><b>${i+1}. ${D.n}</b><span class="small">${D.d}${x>0?` Costo ${fmt(x)}.`:x<0?` Incasso ${fmt(-x)}.`:''}</span>${it.res?`<p class="small outcome">${esc(it.res)}</p>`:`<div class="row" style="gap:8px"><button class="btn sm primary" data-act="agv123" data-i="${i}" data-v="1">Approva</button><button class="btn sm ghost" data-act="agv123" data-i="${i}" data-v="0">Boccia</button></div>`}</div>`}).join('')}</section>`}
+ACT.agv123=function(d){const C=S.chair103,A=C&&C.ag123,it=A&&A.it[+d.i];if(!it||it.res||absW()-A.w>=11)return;const D=AG123[it.k];
+  if(d.v==='1'){const L=S.companies.map(c=>({c,p:Math.max(.1,c.last.rev*4)*D.c}));if(L.some(x=>x.p>0&&wGet(x.c.id)<x.p)){toast('La cassa dell\'azienda non basta per questa proposta.');return}
+    for(const x of L){if(x.p)inW(x.c.id,()=>spend(x.p));if(D.y)D.y(x.c)}if(D.once)D.once();it.res='Approvata dal consiglio.'}
+  else{if(D.x)S.companies.forEach(D.x);if(D.no)D.no();it.res='Bocciata dal consiglio.'}
+  for(const c of S.companies)c.last=compute(c);logDec(null,`CdA: ${D.n.toLowerCase()}, ${it.res.toLowerCase()}`);save();render()};
+for(const k of ['dx123','dxok123','g123','dirok123','agv123'])OKV114.add(k);
+const _vVisit123=vVisit114;
+vVisit114=function(){let h=_vVisit123();if((UI.vt114||'cda')!=='cda')return h;const t='<section class="card stack"><div class="row between" style="gap:8px"><h3 style="margin:0">Direttive per il ',i=h.indexOf(t);if(i<0)return h;const j=h.indexOf('</section>',i)+10;
+  return h.slice(0,i)+(vAgenda123()||`<section class="card"><p class="small muted">Oggi non c'è una riunione del consiglio${S.chair103.lastB123!=null?`: la prossima è possibile dal ${shortDate(S.chair103.lastB123+11)}`:''}. Puoi comunque leggere i conti e dare direttive.</p></section>`)+h.slice(j).replace(/<\/main>\s*$/,vPrio123()+'</main>')};
+const _vChair123=vChair103;
+vChair103=function(){const h=_vChair123();if(S.visit112)return h;const i=h.lastIndexOf('</main>');const L=due123();
+  const inv=L.length?`<section class="card stack" style="border-color:var(--accent)"><h3 style="margin:0">Altri consigli in programma</h3>${L.map(l=>`<div class="row between" style="gap:8px"><span class="small">Si riunisce anche il consiglio di <b>${esc(l.name)}</b>.</span><button class="btn sm primary" data-act="visit112" data-v="${l.slot}">Partecipo</button></div>`).join('')}</section>`:'';
+  const j=h.search(/<main[^>]*>/),k=h.indexOf('>',j)+1;return i>0?h.slice(0,k)+inv+h.slice(k,i)+vPrio123()+h.slice(i):h};
+
+/* --- 3. inviti ai consigli: aziende di cui sei presidente e quote di minoranza --- */
+const due123=()=>links109().filter(l=>absW()-Math.max(l.last123??-99,l.miss123??-99)>=11);
+const H123=3;
+function inv123(o){return sendMail({kind:'cda123',status:'open',deadline:absW()+3,...o})}
+const openInv123=f=>S.mail.some(m=>m.kind==='cda123'&&m.status==='open'&&f(m));
+function invite123(){const mo=monthOf(absW())%3;
+  if(mo===2)for(const l of due123()){if(openInv123(m=>m.slot===l.slot))continue;const T=loadSlot(l.slot,'auto');if(!T||!T.companies)continue;const ad=T.chair103?T.chair103.name:'L\'amministratore delegato',rr=T.companies.reduce((a,c)=>a+((c.last&&c.last.rev)||0)*4,0);
+    inv123({t:'pres',slot:l.slot,cid:S.companies[0].id,from:ad,role:`Amministratore delegato, ${l.name}`,subj:`${l.name}: convocato il consiglio di amministrazione`,body:`Presidente, il consiglio di ${l.name} si riunisce entro il ${shortDate(absW()+3)}. All'ordine del giorno i conti (fatturato all'ultima visita: ${fmt(rr)}), il dividendo e tre mie proposte da votare.`})}
+  if(mo===0)for(const M of S.min86||[]){const a=S.ai.find(x=>x.id===M.aid);if(!a||openInv123(m=>m.mid===M.id))continue;const it=pickN(Object.keys(MI123).filter(k=>!(M.p123||[]).includes(k)),3);M.p123=it;
+    inv123({t:'min',mid:M.id,cid:S.companies[0].id,items:it.map(k=>({k,pf:Math.random()<.6})),from:`Presidente del CdA, ${a.name}`,role:a.name,subj:`${a.name}: convocato il consiglio di amministrazione`,body:`In qualità di socio con il ${Math.round(M.stake*100)}% sei invitato al consiglio del ${shortDate(absW()+3)}. All'ordine del giorno ci sono ${it.length} punti.`})}}
+/* punti all'ordine del giorno nelle società di minoranza: g = scelta consigliata a chi ti rappresenta */
+const mOut123=(M,a,k)=>{const x=a.rev*k*M.stake;inW(groupW(),()=>spend(x));return x},mIn123=(M,a,k)=>{const x=a.rev*k*M.stake;inW(groupW(),()=>{S.cash+=x});return x};
+const MI123={
+ div:{n:'Dividendo straordinario ai soci',d:'Incassi subito, l\'azienda cresce un po\' meno.',g:1,y:(M,a)=>{a.trend-=.006;return `Incassi ${fmt(mIn123(M,a,Math.max(.01,a.margin)*.3))}.`}},
+ cap:{n:'Aumento di capitale per crescere',d:'Versi la tua parte, il fatturato aumenta del 6%.',cost:.02,g:0,y:(M,a)=>{const x=mOut123(M,a,.02);a.rev*=1.06;return `Versi ${fmt(x)}: fatturato +6%.`}},
+ cut:{n:'Piano di riduzione dei costi',d:'Margine +1 punto, crescita più lenta.',g:1,y:(M,a)=>{a.margin=clamp(a.margin+.01,-.15,.4);a.trend-=.005;return 'Margine +1 punto.'}},
+ est:{n:'Espansione all\'estero',d:'Più crescita, margine più basso.',g:1,y:(M,a)=>{a.trend+=.015;a.margin=clamp(a.margin-.006,-.15,.4);return 'La crescita accelera.'}},
+ ceo:{n:'Cambiare l\'amministratore delegato',d:'Può andare molto bene o male.',g:0,y:(M,a)=>{const ok=Math.random()<.55;a.trend+=ok?.02:-.015;return ok?'Il nuovo capo convince subito.':'La transizione è difficile.'}},
+ inn:{n:'Raddoppiare gli investimenti in innovazione',d:'Margine più basso oggi, più crescita domani.',g:1,y:(M,a)=>{a.trend+=.02;a.margin=clamp(a.margin-.01,-.15,.4);return 'Più crescita, margine −1 punto.'}},
+ acq:{n:'Comprare un concorrente a debito',d:'Fatturato +10%, margine −1,5 punti.',g:0,y:(M,a)=>{a.rev*=1.1;a.margin=clamp(a.margin-.015,-.15,.4);return 'Fatturato +10%, margine più basso.'}},
+ lis:{n:'Aumentare i prezzi del 3%',d:'Margine più alto, qualche cliente perso.',g:1,y:(M,a)=>{a.margin=clamp(a.margin+.012,-.15,.4);a.rev*=.99;return 'Margine +1,2 punti, ricavi −1%.'}}};
+const minOf123=m=>{const M=(S.min86||[]).find(x=>x.id===m.mid),a=M&&S.ai.find(x=>x.id===M.aid);return a?{M,a}:null};
+function minVote123(m,i,v){const z=minOf123(m),it=m.items[i];if(!z||!it||it.res)return;const {M,a}=z,D=MI123[it.k];const pass=v===null||v===it.pf?it.pf:Math.random()<clamp(M.stake*.9+(M.rel||60)/400,.1,.75)?v:it.pf;
+  it.res=(pass?'Approvato. '+D.y(M,a):'Respinto.')+(v===null?'':v!==pass?' Il tuo voto è finito in minoranza.':'')}
+const partBtn123=(act,m,yes,del,no)=>`<div class="stack" style="gap:6px"><h4>Partecipi al consiglio?</h4><button class="opt" data-act="${act}" data-m="${m.id}" data-v="yes"><b>Partecipo · ${H123} ore di agenda</b><span>${yes}</span></button>${del?`<button class="opt" data-act="${act}" data-m="${m.id}" data-v="del"><b>Mando un mio rappresentante</b><span>${del}</span></button>`:''}<button class="opt" data-act="${act}" data-m="${m.id}" data-v="no"><b>Non partecipo</b><span>${no}</span></button></div><p class="small warn">Senza risposta entro il ${shortDate(m.deadline)} il consiglio si tiene senza di te.</p>`;
+function vInv123(m){let h=mailHead(m);
+  if(m.t==='pres')return h+(m.status==='open'?partBtn123('cdaans123',m,'Vai in azienda come presidente: voti le proposte, decidi il dividendo e dai le direttive. Poi torni qui.','','L\'amministratore delegato decide da solo: niente dividendo e nessuna proposta approvata.'):m.out?`<p class="outcome small">${esc(m.out)}</p>`:'');
+  const z=minOf123(m);if(!z)return h+'<p class="small muted">Non hai più questa partecipazione.</p>';
+  if(m.status==='open'&&!m.att123){h+=`<ul class="small" style="margin:0;padding-left:18px">${m.items.map(it=>`<li>${MI123[it.k].n}</li>`).join('')}</ul>`;return h+partBtn123('cdaans123',m,'Voti tu ogni punto. Il rapporto con gli altri soci migliora.','Vota per te in modo prudente. Non usi ore di agenda.','Decidono gli altri soci e il rapporto peggiora un po\'.')}
+  h+=`<p class="small muted">Rapporto con gli altri soci: ${Math.round(z.M.rel||60)}/100.</p>`+m.items.map((it,i)=>{const D=MI123[it.k];return `<div class="evalbox stack" style="gap:6px"><b>${i+1}. ${D.n}</b><p class="small muted">${D.d}${D.cost?` La tua parte: ${fmt(z.a.rev*D.cost*z.M.stake)}.`:''} Gli altri soci sono ${it.pf?'<b class="good">favorevoli</b>':'<b class="bad">contrari</b>'}.</p>${it.res?`<p class="small outcome">${esc(it.res)}</p>`:m.status==='open'?`<div class="row" style="gap:8px"><button class="btn sm" data-act="cdav123" data-m="${m.id}" data-i="${i}" data-v="1">Voto sì</button><button class="btn sm ghost" data-act="cdav123" data-m="${m.id}" data-i="${i}" data-v="0">Voto no</button></div>`:''}</div>`}).join('');
+  return h+(m.out?`<p class="outcome small">${esc(m.out)}</p>`:'')}
+const _vMailBody123=vMailBody;vMailBody=function(m){return m&&m.kind==='cda123'?vInv123(m):_vMailBody123.apply(this,arguments)};
+const _mCat123=mCat;mCat=function(m){return m.kind==='cda123'?'finanza':_mCat123(m)};MYK78.add('cda123');
+function hours123(n){const A=agOf();if(A.used+H123>AG_MAX){toast('Agenda piena: questa settimana non riesci a partecipare. Puoi farlo la prossima, se il consiglio non si è ancora tenuto.');return false}A.used+=H123;A.items.unshift({n,h:H123});return true}
+function closeInv123(m){if(m.t==='pres'){const l=(S.links109||[]).find(x=>x.slot===m.slot);if(l)l.miss123=absW();m.out=m.out||'Consiglio tenuto senza di te: ha deciso l\'amministratore delegato.'}
+  else{const z=minOf123(m);if(z){m.items.forEach((it,i)=>minVote123(m,i,null));if(!m.att123)z.M.rel=clamp((z.M.rel||60)-3,0,100)}m.out=m.att123?'Consiglio concluso.':'Consiglio tenuto senza di te: hanno deciso gli altri soci.'}m.status='done'}
+ACT.cdaans123=function(d){const m=S.mail.find(x=>x.id===d.m);if(!m||m.status!=='open'||m.att123)return;m.read=true;
+  if(d.v==='no'){closeInv123(m);logDec(null,`${m.subj.split(':')[0]}: non partecipi al consiglio.`);save();render();return}
+  if(m.t==='pres'){if(!loadSlot(m.slot,'auto')){toast('Non riesco ad aprire quella azienda.');return}if(!hours123('Consiglio di amministrazione'))return;m.status='done';m.out='Hai partecipato al consiglio.';logDec(null,`Partecipi al consiglio di ${m.subj.split(':')[0]}.`);ACT.visit112({v:m.slot});return}
+  const z=minOf123(m);if(!z){m.status='done';save();render();return}
+  if(d.v==='del'){m.items.forEach((it,i)=>minVote123(m,i,!!MI123[it.k].g));m.att123='del';m.status='done';m.out='Il tuo rappresentante ha votato per te.';logDec(null,`CdA di ${z.a.name}: ha votato il tuo rappresentante.`)}
+  else{if(!hours123(`CdA di ${z.a.name}`))return;m.att123='yes';z.M.rel=clamp((z.M.rel||60)+4,0,100)}save();render()};
+ACT.cdav123=function(d){const m=S.mail.find(x=>x.id===d.m),z=m&&minOf123(m);if(!z||m.status!=='open'||m.att123!=='yes')return;const i=+d.i,it=m.items[i];if(!it||it.res)return;const D=MI123[it.k];if(d.v==='1'&&D.cost&&wGet(groupW())<z.a.rev*D.cost*z.M.stake){toast('La cassa non basta per la tua parte.');return}
+  minVote123(m,i,d.v==='1');logDec(null,`CdA di ${z.a.name}: ${D.n.toLowerCase()}. ${it.res}`);if(m.items.every(x=>x.res)){m.status='done';m.out='Consiglio concluso.'}save();render()};
+/* fornitori di cui sei socio: prima scegli se andare */
+const _vScda123=vScda78;
+vScda78=function(m){if(m.status!=='open'||m.att123||m.myp||m.items.some(x=>x.res))return _vScda123(m);const c=cById(m.cid),s=c&&supOf(c).list.find(x=>x.id===m.sid);if(!s||!s.partner)return _vScda123(m);
+  return mailHead(m)+`<ul class="small" style="margin:0;padding-left:18px">${m.items.map(it=>`<li>${esc(CDAI78[it.k].n)}</li>`).join('')}</ul>`+partBtn123('scatt123',m,'Voti ogni punto e puoi portare una tua proposta.','Vota per te sui punti in programma. Non usi ore di agenda.','Decide il socio e il rapporto peggiora un po\'.')};
+const NOG123=new Set(['price','rival','cut','heir','debt','freeze']);
+ACT.scatt123=function(d){const m=S.mail.find(x=>x.id===d.m),c=m&&cById(m.cid),s=c&&supOf(c).list.find(x=>x.id===m.sid);if(!m||m.status!=='open'||m.att123||!s||!s.partner)return;m.read=true;
+  if(d.v==='yes'){if(!hours123(`CdA di ${sNm78(s)}`))return;m.att123='yes';s.prel=clamp((s.prel||50)+3,0,100)}
+  else{m.att123=d.v;m.items.forEach((it,i)=>{if(!it.res)scDecide78(c,s,m,i,d.v==='del'?!NOG123.has(it.k):null)});if(d.v==='no')s.prel=clamp((s.prel||50)-3,0,100);m.status='done';logDec(c,`CdA di ${sNm78(s)}: ${d.v==='del'?'ha votato il tuo rappresentante':'non hai partecipato'}.`)}save();render()};
+/* partecipare come presidente apre il consiglio */
+const _visit123=ACT.visit112;
+ACT.visit112=function(d){const l=(S.links109||[]).find(x=>x.slot===d.v),w=absW(),missed=l&&l.miss123!=null&&w-l.miss123<11;
+  if(!S.visit112&&l&&!missed&&loadSlot(d.v,'auto')){l.last123=w;for(const m of S.mail)if(m.kind==='cda123'&&m.status==='open'&&m.slot===d.v){m.status='done';m.read=true;m.out='Hai partecipato al consiglio.'}}
+  const was=S.visit112;const r=_visit123(d);try{if(S.visit112&&!was){if(!missed)board123();writeSave('auto');render()}}catch(e){console.error(e)}return r};
+const pend123=()=>S.mail.filter(m=>m.status==='open'&&!m.hold&&(m.kind==='cda123'||m.kind==='scda78')&&!m.att123);
+const _nextWeek123=nextWeek;
+nextWeek=function(){const w0=absW(),r=_nextWeek123.apply(this,arguments);try{if(S.phase==='game'){dirWeek123();if(!S.chair103){autWeek123();for(const m of S.mail)if(m.kind==='cda123'&&m.status==='open'&&absW()>=m.deadline)closeInv123(m);if(monthOf(absW())!==monthOf(w0))invite123()}}}catch(e){console.error(e)}save();return r};
+for(const k of ['week','ffwd']){const f=ACT[k];if(typeof f!=='function')continue;ACT[k]=function(){const b=new Set(pend123().map(m=>m.id));const r=f.apply(this,arguments);try{const n=pend123().filter(m=>!b.has(m.id));if(n.length)toast(n.length===1?n[0].subj.replace('convocato il ','convocato un ')+'. Decidi se partecipare.':`${n.length} consigli di amministrazione convocati: decidi se partecipare.`)}catch(e){}return r}}
+/* avviso in Panoramica */
+const _vGame123=vGame;
+vGame=function(){const h=_vGame123();if(UI.tab!=='gruppo'||S.visit112||S.chair103||S.phase!=='game')return h;const L=pend123();if(!L.length)return h;const i=h.search(/<main[^>]*>/);if(i<0)return h;const j=h.indexOf('>',i)+1;
+  return h.slice(0,j)+`<section class="card stack" style="gap:8px;border-color:var(--accent)"><h3 style="margin:0">Consigli di amministrazione convocati</h3>${L.map(m=>`<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small"><b>${esc(m.subj.split(':')[0])}</b><br><span class="muted">${m.t==='pres'?'sei il presidente':'sei socio'} · entro il ${shortDate(m.deadline)}</span></span><button class="btn sm primary" data-act="gomail" data-v="${m.id}">Decidi se andare</button></div>`).join('')}</section>`+h.slice(j)};
+
 /* ================= Versione online: account e salvataggi nel cloud (Supabase, tramite db.js) =================
    Si attiva solo quando il gioco è aperto da un sito (GitHub Pages o server locale) e db.js si carica.
    Su claude.ai o aprendo il file dal disco il gioco funziona come prima, con i salvataggi di sempre. */
